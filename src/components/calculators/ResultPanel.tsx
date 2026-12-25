@@ -29,7 +29,7 @@ export function ResultPanel({
   badge?: ReactNode;
   diagram?: ReactNode;
   rows?: ResultRow[];
-  note?: string;
+  note?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-4">

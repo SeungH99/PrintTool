@@ -48,7 +48,7 @@ const editorialGuides: Record<Locale, EditorialGuide[]> = {
       description:
         'A4 80 GSM 500매의 이론 무게를 직접 계산하고, 120 GSM 변경안과 비교한 뒤 발주·포장·제본 확인 항목을 정리합니다.',
       publishedAt: '2026-08-09',
-      updatedAt: '2026-10-18',
+      updatedAt: '2026-12-25',
       intro:
         'A4 낱장 안내문 500매를 발주한다고 가정하고, 종이 자체의 무게와 용지 변경 영향을 계산합니다. 아래 값은 치수와 평량으로 계산한 예시이지 실물 측정 결과가 아닙니다. 계산을 마치면 발주서에 넣을 수 있는 수량·규격·이론 무게와 별도 확인할 조건이 남습니다.',
       sections: [
@@ -66,7 +66,7 @@ const editorialGuides: Record<Locale, EditorialGuide[]> = {
         },
         {
           heading: '4. 종이 선택에서 혼동하기 쉬운 두 가지',
-          body: '미국식 100lb처럼 종류가 빠진 표기는 바로 비교하지 마세요. 평량 변환기에서 Bond·Text·Cover 중 공급업체가 명시한 종류를 선택하고, 가능하면 품목의 GSM 표기를 우선 확인합니다. 또 GSM에서 책등을 확정하지 마세요. 이 사이트의 책등 도구는 고정 벌크 계수로 캘리퍼를 추정하며, 실제 두께·코팅·압착·접착 조건은 반영하지 못합니다.',
+          body: '미국식 100lb처럼 종류가 빠진 표기는 바로 비교하지 마세요. 평량 변환기에서 Bond·Text·Cover 중 공급업체가 명시한 종류를 선택하고, 가능하면 품목의 GSM 표기를 우선 확인합니다. 또 GSM만으로 책등을 확정하지 마세요. 평량이 같아도 종이마다 두께가 다릅니다. 이 사이트의 책등 계산기는 종이별 장당 두께로 예상값을 구하므로, 최종 값은 주문할 인쇄소에서 확인하세요.',
         },
         {
           heading: '5. 발주·배송 인계 체크리스트',
@@ -152,7 +152,7 @@ const editorialGuides: Record<Locale, EditorialGuide[]> = {
       description:
         'Calculate the paper mass of 500 A4 sheets at 80 GSM, compare a 120 GSM alternative, and prepare an order and packing handoff.',
       publishedAt: '2026-08-09',
-      updatedAt: '2026-10-18',
+      updatedAt: '2026-12-25',
       intro:
         'Assume an order of 500 loose A4 information sheets. Work out the paper-only mass and the effect of changing stock. These are dimensional calculations, not measured print results. The finished task is an order record with sheet count, size, theoretical mass, and clearly separated checks still needed from the supplier.',
       sections: [
@@ -170,7 +170,7 @@ const editorialGuides: Record<Locale, EditorialGuide[]> = {
         },
         {
           heading: '4. Avoid two stock-selection shortcuts',
-          body: 'A label such as 100lb without its stock category is not enough to compare paper. Select the supplier’s Bond, Text or Cover category in the grammage converter and prefer a directly stated GSM where available. Nor does GSM establish a final spine width. This site’s spine calculator infers caliper with a fixed bulk heuristic; it cannot account for the selected stock’s thickness, coating, compression and adhesive conditions.',
+          body: 'A label such as 100lb without its stock category is not enough to compare paper. Select the supplier’s Bond, Text or Cover category in the grammage converter and prefer a directly stated GSM where available. Nor does GSM establish a final spine width: papers of the same weight differ in thickness. This site’s spine calculator estimates it from the sheet thickness of each paper, so confirm the final value with your printer.',
         },
         {
           heading: '5. Order and shipping handoff checklist',

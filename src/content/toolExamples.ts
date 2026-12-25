@@ -26,8 +26,8 @@ const ko: Partial<Record<ToolId, ToolExample>> = {
     body: '10×15cm 사진을 300 DPI로 인쇄하려면 약 1181×1772px가 필요합니다(10 ÷ 2.54 × 300 ≈ 1181). 원본이 더 작다면 300 DPI 기준을 충족하는 출력 크기를 줄이거나 원본을 교체합니다. 픽셀 수만 보간해 늘렸다고 사진의 디테일이 새로 생기는 것은 아닙니다.',
   },
   spine: {
-    heading: '예: 책등 두께',
-    body: '내지 100 GSM, 표지 250 GSM, 200쪽 무선제본을 입력하면 고정 벌크 계수로 캘리퍼를 추정해 약 13.23mm가 나옵니다. 실제 값은 선택한 종이 사양서와 제본소에서 확인하세요.',
+    heading: '예: 종이만 바꾼 200쪽 책',
+    body: '무선제본 200쪽은 내지 100장입니다. 100g 미색모조지는 100 × 0.114 + 0.5 = 11.9mm, 100g 아트지는 100 × 0.081 + 0.5 = 8.6mm입니다. 쪽수와 평량이 같아도 3.3mm 차이가 납니다. A5에 사방 도련 3mm를 더한 표지 파일은 각각 313.9 × 216mm와 310.6 × 216mm입니다.',
   },
   weight: {
     heading: '예: 용지 무게',
@@ -97,8 +97,8 @@ const en: Partial<Record<ToolId, ToolExample>> = {
     body: 'To print a 10×15cm photo at 300 DPI you need about 1181×1772px (10 ÷ 2.54 × 300 ≈ 1181). If the original is smaller, reduce the output size that must meet 300 DPI or replace the original. Interpolating extra pixels does not create new photographic detail.',
   },
   spine: {
-    heading: 'Example: spine thickness',
-    body: 'Entering 100 GSM interior stock, 250 GSM cover stock, and 200 pages for perfect binding gives about 13.23mm after the fixed bulk heuristic infers caliper. Confirm it with the stock data sheet and bindery.',
+    heading: 'Example: same 200 pages, different paper',
+    body: 'A 200-page perfect-bound book has 100 interior sheets. With 100gsm cream uncoated paper the spine is 100 × 0.114 + 0.5 = 11.9mm. With 100gsm gloss coated paper it is 100 × 0.081 + 0.5 = 8.6mm, a 3.3mm difference at the same page count and weight. For A5 with 3mm bleed, the cover files are 313.9 × 216mm and 310.6 × 216mm.',
   },
   weight: {
     heading: 'Example: paper weight',

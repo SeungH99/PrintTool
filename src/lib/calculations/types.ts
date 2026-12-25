@@ -13,8 +13,20 @@ export interface ResolutionInput {
 export interface SpineInput {
   binding: 'perfect' | 'saddle' | 'case';
   pages: number;
-  interiorGsm: number;
-  coverGsm: number;
+  /** Thickness of one interior sheet. */
+  sheetMm: number;
+  /** Added for the cover stock and glue. */
+  allowanceMm: number;
+}
+
+export interface CoverInput {
+  trimWmm: number;
+  trimHmm: number;
+  /** 0 when the binding has no spine panel. */
+  spineMm: number;
+  /** Width of one flap; 0 for none. */
+  flapMm: number;
+  bleedMm: number;
 }
 
 export interface PaperWeightInput {
@@ -50,10 +62,16 @@ export interface ResolutionResult {
 }
 
 export interface SpineResult {
-  spineMm: number;
+  /** null when the binding has no spine panel (saddle stitch). */
+  spineMm: number | null;
   leaves: number;
   /** True when the page count is not a multiple of 4 (may leave blank pages). */
   warnPageMultiple: boolean;
+}
+
+export interface CoverResult {
+  widthMm: number;
+  heightMm: number;
 }
 
 export interface PaperWeightResult {

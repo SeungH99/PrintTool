@@ -18,9 +18,9 @@ describe('calculation guards — invalid input throws', () => {
       calculateResolution({ widthPx: 100, heightPx: 100, dpi: 0, unit: 'cm' }),
     ).toThrow();
   });
-  it('spine rejects non-positive pages / gsm', () => {
+  it('spine rejects non-positive pages / thickness', () => {
     expect(() =>
-      calculateSpine({ binding: 'perfect', pages: 0, interiorGsm: 80, coverGsm: 200 }),
+      calculateSpine({ binding: 'perfect', pages: 0, sheetMm: 0.1, allowanceMm: 0.5 }),
     ).toThrow();
   });
   it('paperWeight rejects non-positive input', () => {

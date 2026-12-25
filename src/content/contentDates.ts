@@ -10,6 +10,7 @@ const STATIC_DATES: Record<string, string> = {
   '/contact': '2026-06-30',
   '/terms': '2026-06-30',
   '/privacy': '2026-10-18',
+  '/spine': '2026-12-25',
 };
 
 /** Returns the published revision date for a locale-independent sitemap path. */
@@ -20,9 +21,12 @@ export function contentLastModified(path: string): string {
   const editorial = getEditorialGuide('en', path.replace('/guides/', ''));
   if (editorial) return editorial.updatedAt;
 
+  const fixed = STATIC_DATES[path];
+  if (fixed) return fixed;
+
   if (path.startsWith('/') && toolIds.includes(path.slice(1) as ToolId)) {
     return '2026-10-18';
   }
 
-  return STATIC_DATES[path] ?? '2026-06-30';
+  return '2026-06-30';
 }

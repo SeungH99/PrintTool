@@ -1,6 +1,7 @@
 import type {
   ResolutionInput,
   SpineInput,
+  CoverInput,
   PaperWeightInput,
   FoldInput,
   LabelInput,
@@ -37,6 +38,7 @@ const MAX_MM = 100_000; // 100 m, covers large-format banners
 const MAX_PX = 100_000;
 const MAX_DPI = 10_000;
 const MAX_GSM = 2_000;
+const MAX_SHEET_MM = 5;
 const MAX_SHEETS = 10_000_000;
 const MAX_PAGES = 100_000;
 const MAX_BOOKLET_PAGES = 2_000; // one table row per side of every sheet
@@ -50,10 +52,20 @@ export function validateResolution(i: ResolutionInput): Validation {
 }
 
 export function validateSpine(i: SpineInput): Validation {
-  if (![i.pages, i.interiorGsm, i.coverGsm].every(positive)) return fail('positive');
-  if (i.pages > MAX_PAGES || i.interiorGsm > MAX_GSM || i.coverGsm > MAX_GSM) {
+  if (!positive(i.pages)) return fail('positive');
+  if (i.pages > MAX_PAGES) return fail('tooLarge');
+  if (i.binding === 'saddle') return OK; // no spine panel, so the paper is not used
+  if (!positive(i.sheetMm) || !nonNegative(i.allowanceMm)) return fail('positive');
+  if (i.sheetMm > MAX_SHEET_MM || i.allowanceMm > MAX_MM) {
     return fail('tooLarge');
   }
+  return OK;
+}
+
+export function validateCover(i: CoverInput): Validation {
+  if (![i.trimWmm, i.trimHmm].every(positive)) return fail('positive');
+  if (![i.spineMm, i.flapMm, i.bleedMm].every(nonNegative)) return fail('positive');
+  if (!Object.values(i).every(atMost(MAX_MM))) return fail('tooLarge');
   return OK;
 }
 

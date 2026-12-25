@@ -30,18 +30,24 @@ describe('calculation input validation', () => {
   });
 
   it('rejects non-positive spine and paper-weight input', () => {
-    expect(validateSpine({ binding: 'perfect', pages: 0, interiorGsm: 80, coverGsm: 200 })).toEqual(
+    expect(validateSpine({ binding: 'perfect', pages: 0, sheetMm: 0.1, allowanceMm: 0.5 })).toEqual(
       {
         ok: false,
         error: 'positive',
       },
     );
     expect(
-      validateSpine({ binding: 'perfect', pages: 100, interiorGsm: -1, coverGsm: 200 }),
+      validateSpine({ binding: 'perfect', pages: 100, sheetMm: 0, allowanceMm: 0.5 }),
     ).toEqual({ ok: false, error: 'positive' });
     expect(
-      validateSpine({ binding: 'perfect', pages: 100, interiorGsm: 80, coverGsm: 200 }),
+      validateSpine({ binding: 'perfect', pages: 100, sheetMm: 0.1, allowanceMm: 0 }),
     ).toEqual({ ok: true });
+    expect(
+      validateSpine({ binding: 'perfect', pages: 100, sheetMm: 0.1, allowanceMm: -1 }),
+    ).toEqual({ ok: false, error: 'positive' });
+    expect(
+      validateSpine({ binding: 'perfect', pages: 100, sheetMm: 6, allowanceMm: 0.5 }),
+    ).toEqual({ ok: false, error: 'tooLarge' });
     expect(validatePaperWeight({ widthMm: 0, heightMm: 297, gsm: 80, sheets: 100 })).toEqual({
       ok: false,
       error: 'positive',

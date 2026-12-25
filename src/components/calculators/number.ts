@@ -6,5 +6,6 @@ export function toNum(value: string): number {
 
 export function round(n: number, digits = 1): string {
   const factor = 10 ** digits;
-  return (Math.round(n * factor) / factor).toFixed(digits);
+  // Drop float noise first, so an exact half such as 9.05 does not round down.
+  return (Math.round(Number((n * factor).toFixed(6))) / factor).toFixed(digits);
 }
