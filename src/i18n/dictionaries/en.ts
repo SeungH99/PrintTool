@@ -297,7 +297,7 @@ export const en: Dictionary = {
       width: 'Book width',
       height: 'Book height',
       bleed: 'Bleed',
-      bleedHelper: 'Extra artwork that is trimmed off. Varies by printer and product.',
+      bleedHelper: 'Each side. Varies by printer.',
       flap: 'Flap width',
       flapHelper: 'One side. Enter 0 for no flaps.',
       printerSpine: 'Spine from your printer',

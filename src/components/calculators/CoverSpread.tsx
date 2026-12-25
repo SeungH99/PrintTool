@@ -26,7 +26,7 @@ export function CoverSpread({
   const panels = [
     flap,
     { label: labels.back, mm: trimWmm },
-    { label: labels.spine, mm: spineMm },
+    { label: null, mm: spineMm }, // spine: labelled above, too narrow for text
     { label: labels.front, mm: trimWmm },
     flap,
   ];
@@ -57,13 +57,13 @@ export function CoverSpread({
               <div
                 key={i}
                 className={
-                  label === labels.spine
-                    ? 'min-w-px bg-link'
-                    : 'flex min-w-0 flex-col items-center justify-center overflow-hidden border-l border-hairline first:border-l-0'
+                  label
+                    ? 'flex min-w-0 flex-col items-center justify-center overflow-hidden border-l border-hairline first:border-l-0'
+                    : 'min-w-px bg-link'
                 }
                 style={{ flex: `${mm} 1 0` }}
               >
-                {label !== labels.spine && mm / widthMm > 0.12 && (
+                {label && mm / widthMm > 0.12 && (
                   <>
                     <span className="whitespace-nowrap text-body">{label}</span>
                     <span className="tabular-nums">{round(mm, 0)}</span>

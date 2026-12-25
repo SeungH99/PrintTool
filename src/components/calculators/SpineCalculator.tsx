@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   calculateCover,
   calculateSpine,
@@ -81,7 +81,7 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
     }
   }
 
-  const { result, errorMsg } = useMemo(() => {
+  function calculate() {
     const fail = (error: keyof typeof dict.calc.errors) => ({
       result: null,
       errorMsg: dict.calc.errors[error],
@@ -113,21 +113,8 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
     if (!coverCheck.ok) return fail(coverCheck.error);
     const cover = { input: coverInput, size: calculateCover(coverInput) };
     return { result: { spine, spineMm, cover }, errorMsg: null };
-  }, [
-    binding,
-    pages,
-    sheetMm,
-    allowance,
-    usesPrinterSpine,
-    printerSpine,
-    hasCover,
-    isPerfect,
-    width,
-    height,
-    flap,
-    bleed,
-    dict,
-  ]);
+  }
+  const { result, errorMsg } = calculate();
 
   const inputs = (
     <div className="flex flex-col gap-8">
@@ -283,7 +270,7 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
               href={PAPER_SOURCE.url}
               target="_blank"
               rel="noreferrer"
-              className="text-link underline underline-offset-2"
+              className="whitespace-nowrap text-link underline underline-offset-2"
             >
               {t.sourceName}
             </a>{' '}

@@ -294,7 +294,7 @@ export const ko = {
       width: '책 가로',
       height: '책 세로',
       bleed: '도련',
-      bleedHelper: '잘려 나갈 여분입니다. 인쇄소와 상품마다 다릅니다.',
+      bleedHelper: '사방 여분. 인쇄소와 상품마다 다릅니다.',
       flap: '날개 폭',
       flapHelper: '한쪽 기준입니다. 없으면 0입니다.',
       printerSpine: '인쇄소가 알려준 책등',
