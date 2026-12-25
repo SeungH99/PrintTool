@@ -13,7 +13,7 @@ const EXPECTED_PATH_DATES = {
   '/pdf': '2026-10-18',
   '/convert': '2026-10-18',
   '/res': '2026-10-18',
-  '/spine': '2026-10-18',
+  '/spine': '2026-12-25',
   '/weight': '2026-10-18',
   '/fold': '2026-10-18',
   '/label': '2026-10-18',
@@ -32,7 +32,7 @@ const EXPECTED_PATH_DATES = {
   '/guides/cmyk-vs-rgb': '2026-10-18',
   '/guides/bleed-and-trim': '2026-10-18',
   '/guides/saddle-stitch-booklet': '2026-10-18',
-  '/guides/paper-weight-gsm': '2026-10-18',
+  '/guides/paper-weight-gsm': '2026-12-25',
   '/guides/large-format-banner': '2026-10-18',
 } as const;
 

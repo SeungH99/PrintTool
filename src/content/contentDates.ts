@@ -20,6 +20,7 @@ export function contentLastModified(path: string): string {
   const editorial = getEditorialGuide('en', path.replace('/guides/', ''));
   if (editorial) return editorial.updatedAt;
 
+  if (path === '/spine') return '2026-12-25';
   if (path.startsWith('/') && toolIds.includes(path.slice(1) as ToolId)) {
     return '2026-10-18';
   }
