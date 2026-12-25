@@ -52,8 +52,11 @@ export function validateResolution(i: ResolutionInput): Validation {
 }
 
 export function validateSpine(i: SpineInput): Validation {
-  if (![i.pages, i.sheetMm].every(positive) || !nonNegative(i.allowanceMm)) return fail('positive');
-  if (i.pages > MAX_PAGES || i.sheetMm > MAX_SHEET_MM || i.allowanceMm > MAX_MM) {
+  if (!positive(i.pages)) return fail('positive');
+  if (i.pages > MAX_PAGES) return fail('tooLarge');
+  if (i.binding === 'saddle') return OK; // no spine panel, so the paper is not used
+  if (!positive(i.sheetMm) || !nonNegative(i.allowanceMm)) return fail('positive');
+  if (i.sheetMm > MAX_SHEET_MM || i.allowanceMm > MAX_MM) {
     return fail('tooLarge');
   }
   return OK;

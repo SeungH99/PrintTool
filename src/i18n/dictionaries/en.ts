@@ -308,6 +308,7 @@ export const en: Dictionary = {
       printerSpineLabel: 'Spine from your printer',
       calculatedSpine: 'Spine calculated from paper',
       noSpine: 'No spine',
+      missing: 'Enter a number for “{field}”.',
       leavesLabel: 'Interior sheets',
       leavesUnit: '',
       coverLabel: 'Cover file size (with bleed)',

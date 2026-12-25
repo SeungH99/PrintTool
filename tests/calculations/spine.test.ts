@@ -20,6 +20,8 @@ describe('calculateSpine', () => {
 
   it('saddle stitch has no spine panel', () => {
     expect(calculateSpine({ ...book, binding: 'saddle' }).spineMm).toBeNull();
+    // No spine panel, so the paper values are not needed.
+    expect(calculateSpine({ ...book, sheetMm: 0, binding: 'saddle' }).leaves).toBe(100);
   });
 
   it('accepts a zero allowance', () => {

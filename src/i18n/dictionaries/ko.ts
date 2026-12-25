@@ -305,6 +305,7 @@ export const ko = {
       printerSpineLabel: '인쇄소가 알려준 책등',
       calculatedSpine: '종이로 계산한 책등',
       noSpine: '책등 없음',
+      missing: '"{field}" 칸에 숫자를 넣으세요.',
       leavesLabel: '내지 장수',
       leavesUnit: '장',
       coverLabel: '표지 파일 크기 (도련 포함)',

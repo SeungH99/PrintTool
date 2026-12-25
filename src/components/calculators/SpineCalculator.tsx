@@ -87,6 +87,26 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
       errorMsg: dict.calc.errors[error],
     });
 
+    // Only the fields this result depends on; an empty one must not count as 0.
+    const needed = [
+      ...(usesPrinterSpine ? [[t.printerSpine, printerSpine]] : [[t.pages, pages]]),
+      ...(hasSpine && !usesPrinterSpine
+        ? [
+            [t.sheetMm, sheetMm],
+            [t.allowance, allowance],
+          ]
+        : []),
+      ...(hasCover
+        ? [
+            [t.width, width],
+            [t.height, height],
+            [t.bleed, bleed],
+          ]
+        : []),
+    ];
+    const empty = needed.find(([, value]) => Number.isNaN(parseFloat(value)));
+    if (empty) return { result: null, errorMsg: t.missing.replace('{field}', empty[0]) };
+
     const spineInput = {
       binding,
       pages: toNum(pages),
@@ -94,12 +114,12 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
       allowanceMm: toNum(allowance),
     };
     const spineCheck = validateSpine(spineInput);
-    if (!spineCheck.ok) return fail(spineCheck.error);
-    const spine = calculateSpine(spineInput);
+    if (!spineCheck.ok && !usesPrinterSpine) return fail(spineCheck.error);
+    const spine = spineCheck.ok ? calculateSpine(spineInput) : null;
 
     const givenMm = usesPrinterSpine ? toNum(printerSpine) : null;
     if (givenMm === 0) return fail('positive');
-    const spineMm = givenMm ?? spine.spineMm;
+    const spineMm = givenMm ?? spine?.spineMm ?? null;
     if (!hasCover) return { result: { spine, spineMm, cover: null }, errorMsg: null };
 
     const coverInput = {
@@ -222,26 +242,28 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
 
   const spineValue =
     result?.spineMm != null ? `${round(result.spineMm)} mm` : result ? t.noSpine : '—';
+  const spineLabel = usesPrinterSpine ? t.printerSpineLabel : t.spineLabel;
+  const estimate = result?.spine;
   const cover = result?.cover;
   const coverValue = cover ? `${round(cover.size.widthMm)} × ${round(cover.size.heightMm)} mm` : '';
 
   const rows = [];
-  if (result && usesPrinterSpine && result.spine.spineMm !== null) {
-    rows.push({ label: t.calculatedSpine, value: `${round(result.spine.spineMm)} mm` });
+  if (usesPrinterSpine && estimate?.spineMm != null) {
+    rows.push({ label: t.calculatedSpine, value: `${round(estimate.spineMm)} mm` });
   }
-  if (result && hasSpine) {
-    rows.push({ label: t.leavesLabel, value: `${result.spine.leaves}${t.leavesUnit}` });
+  if (estimate && hasSpine) {
+    rows.push({ label: t.leavesLabel, value: `${estimate.leaves}${t.leavesUnit}` });
   }
 
   const results = (
     <ResultPanel
       resultLabel={dict.calc.result}
-      alert={errorMsg ?? (result?.spine.warnPageMultiple ? t.warn : undefined)}
-      primaryLabel={usesPrinterSpine ? t.printerSpineLabel : t.spineLabel}
+      alert={errorMsg ?? (estimate?.warnPageMultiple ? t.warn : undefined)}
+      primaryLabel={spineLabel}
       primaryValue={spineValue}
       primaryAction={
         result?.spineMm != null ? (
-          <CopyButton value={spineValue} label={`${t.spineLabel} ${dict.calc.copy}`} />
+          <CopyButton value={spineValue} label={`${spineLabel} ${dict.calc.copy}`} />
         ) : undefined
       }
       diagram={
