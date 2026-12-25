@@ -15,6 +15,7 @@ import { NupGrid } from './NupGrid';
 import { buttonClass } from '@/components/ui/buttonClass';
 import { round, toNum } from './number';
 import { trackEvent } from '@/lib/analytics';
+import { MAX_PDF_BYTES } from '@/lib/utils/limits';
 
 type Phase = 'empty' | 'selected' | 'imposing' | 'done' | 'error';
 
@@ -75,7 +76,7 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
     setResult(null);
     setPieceMm(null);
     try {
-      if (f.size > 100 * 1024 * 1024) throw new Error('File too large');
+      if (f.size > MAX_PDF_BYTES) throw new Error('File too large');
       const doc = await PDFDocument.load(await f.arrayBuffer());
       if (doc.getPageCount() === 0) throw new Error('PDF has no pages');
       const { width, height } = doc.getPage(0).getSize();

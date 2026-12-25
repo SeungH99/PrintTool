@@ -8,9 +8,14 @@ const page = (widthMm: number, heightMm: number): CoverFile => ({
   page: { widthMm, heightMm },
   trim: null,
 });
-const trimmed = (widthMm: number, heightMm: number, marginMm: number): CoverFile => ({
+const trimmed = (
+  widthMm: number,
+  heightMm: number,
+  marginMm: number,
+  bleedMarked = true,
+): CoverFile => ({
   ...page(widthMm + 20, heightMm + 20),
-  trim: { widthMm, heightMm, marginMm },
+  trim: { widthMm, heightMm, marginMm, bleedMarked },
 });
 
 describe('judgeCover', () => {
@@ -20,6 +25,10 @@ describe('judgeCover', () => {
     ['page past the tolerance', page(314.5, 216), 'width'],
     ['page without bleed', page(307.9, 210), 'bleed'],
     ['page turned sideways', page(216, 313.9), 'swapped'],
+    ['page without bleed and a spine 1 mm too wide', page(308.9, 210), 'size'],
+    ['page without bleed and a spine 1 mm too narrow', page(306.9, 210), 'size'],
+    ['page with 2.5 mm of bleed', page(312.9, 215), 'bleed'],
+    ['trim box with 2.5 mm of bleed', trimmed(307.9, 210, 2.5), 'bleed'],
     ['wrong height', page(313.9, 220), 'size'],
     ['trim box with enough bleed', trimmed(307.9, 210, 3), 'match'],
     ['trim box with more bleed', trimmed(307.9, 210, 10), 'match'],
@@ -50,6 +59,12 @@ describe('judgeCover', () => {
     expect(judgeCover(page(307.9, 210), input).bleedMm).toBeCloseTo(0);
     expect(judgeCover(page(310.9, 213), input).bleedMm).toBeCloseTo(1.5);
     expect(judgeCover(trimmed(307.9, 210, 1), input).bleedMm).toBe(1);
+  });
+
+  it('says when the bleed is only assumed from the space around the trim', () => {
+    expect(judgeCover(trimmed(307.9, 210, 10, false), input).bleedAssumed).toBe(true);
+    expect(judgeCover(trimmed(307.9, 210, 10), input).bleedAssumed).toBe(false);
+    expect(judgeCover(trimmed(307.9, 210, 3, false), input).bleedAssumed).toBe(false);
   });
 
   it('matches a page with no bleed when none is needed', () => {

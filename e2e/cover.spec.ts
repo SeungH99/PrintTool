@@ -71,6 +71,19 @@ test('a copied link opens the same result and analytics never sees its values', 
     .toMatch(/\/ko\/spine$/);
 });
 
+test('a link opened in the same tab is cleared before other address listeners run', async ({
+  page,
+}) => {
+  await page.goto('/ko/spine');
+  await expect(page.getByText('313.9 × 216.0 mm')).toBeVisible();
+  await page.evaluate(() => {
+    window.addEventListener('popstate', () => Reflect.set(window, '__seen', location.href));
+    location.hash = '#book=1&bleed=5';
+  });
+  await expect(page.getByText('317.9 × 220.0 mm')).toBeVisible();
+  expect(await page.evaluate(() => Reflect.get(window, '__seen'))).toMatch(/\/ko\/spine$/);
+});
+
 test('the cover file can be chosen with the keyboard alone', async ({ page }) => {
   await page.goto('/ko/spine');
   await page.getByRole('link', { name: ko.calc.spine.sourceName }).focus();

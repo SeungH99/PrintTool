@@ -35,6 +35,11 @@ describe('cover link', () => {
     expect(decodeInputs(hash)).toEqual(DEFAULT_INPUTS);
   });
 
+  it('keeps an empty field empty instead of sending a value nobody entered', () => {
+    const sent = encodeInputs({ ...DEFAULT_INPUTS, pages: '', bleed: '.', flap: '90.5.' });
+    expect(decodeInputs(sent)).toEqual({ ...DEFAULT_INPUTS, pages: '', bleed: '', flap: '90.5' });
+  });
+
   it('ignores inherited object keys used as a choice', () => {
     expect(decodeInputs('#book=1&size=constructor&binding=toString')).toEqual(DEFAULT_INPUTS);
   });

@@ -54,19 +54,20 @@ export async function readCoverFile(bytes: Uint8Array): Promise<CoverFile> {
   const trim = size(trimBox);
   const pageSize = size(visible);
 
-  // Many programs write a trim box equal to the page even when the page includes bleed,
-  // so it says nothing about where the cut is.
-  const repeatsPage = [visible, media].some((box) => {
-    const outer = size(box);
-    return (
-      Math.abs(outer.widthMm - trim.widthMm) < 0.1 && Math.abs(outer.heightMm - trim.heightMm) < 0.1
-    );
-  });
-  const marked = page.node.TrimBox() !== undefined && !repeatsPage;
+  // Many programs write a trim box equal to the sheet even when the sheet includes bleed,
+  // so it says nothing about where the cut is. A sheet rounded to whole points counts too.
+  const sheet = size(media);
+  const repeatsSheet =
+    Math.abs(sheet.widthMm - trim.widthMm) < 0.5 && Math.abs(sheet.heightMm - trim.heightMm) < 0.5;
+  if (page.node.TrimBox() === undefined || repeatsSheet) {
+    return { pageCount, page: pageSize, trim: null };
+  }
 
   // Paper around crop marks is not bleed, so an explicit bleed box sets the limit.
-  const limit = page.node.BleedBox() ? edges(page.getBleedBox()) : media;
-  const marginMm = toMm(Math.min(margin(trimBox, limit), margin(trimBox, media)));
-
-  return { pageCount, page: pageSize, trim: marked ? { ...trim, marginMm } : null };
+  const bleedMarked = page.node.BleedBox() !== undefined;
+  const bleedBox = edges(page.getBleedBox());
+  const marginMm = toMm(
+    Math.min(margin(trimBox, media), bleedMarked ? margin(trimBox, bleedBox) : Infinity),
+  );
+  return { pageCount, page: pageSize, trim: { ...trim, marginMm, bleedMarked } };
 }

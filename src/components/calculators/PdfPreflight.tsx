@@ -5,6 +5,7 @@ import { analyzePdf, type PdfAnalysis } from '@/lib/preflight/analyze';
 import { buildPreflightReport, type PreflightStatus } from '@/lib/preflight/report';
 import { renderFirstPage } from '@/lib/preflight/thumbnail';
 import { trackEvent } from '@/lib/analytics';
+import { MAX_PDF_BYTES } from '@/lib/utils/limits';
 import type { CalculatorProps } from './types';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { CalculatorHeader } from './CalculatorHeader';
@@ -26,7 +27,7 @@ export function PdfPreflight({ dict, locale, eyebrow, title, desc }: CalculatorP
     setPhase('analyzing');
     try {
       // Guard against multi-hundred-MB files that would exhaust browser memory.
-      if (file.size > 100 * 1024 * 1024) throw new Error('File too large');
+      if (file.size > MAX_PDF_BYTES) throw new Error('File too large');
       const buffer = await file.arrayBuffer();
       setAnalysis(await analyzePdf(buffer));
       // Thumbnail is best-effort — a render failure must not fail the report.

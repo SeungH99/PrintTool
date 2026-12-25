@@ -49,6 +49,12 @@ describe('buildCoverTemplate', () => {
     await expect(buildCoverTemplate({ ...input, trimHmm: 5080 })).rejects.toThrow(RangeError);
   });
 
+  it('allows exactly the longest page', async () => {
+    await expect(
+      buildCoverTemplate({ ...input, trimHmm: 5080, bleedMm: 0 }),
+    ).resolves.toBeInstanceOf(Uint8Array);
+  });
+
   it('names the file after the size shown on screen', () => {
     expect(templateFileName(input)).toBe('cover-template-313.9x216.0mm.pdf');
   });
@@ -90,6 +96,33 @@ describe('readCoverFile', () => {
       const page = doc.getPage(0);
       page.setTrimBox(0, 0, page.getWidth(), page.getHeight());
     });
+    expect(await check(bytes)).toMatchObject({ verdict: 'match', basis: 'page' });
+  });
+
+  it('keeps the trim when the view is cropped to it', async () => {
+    const bytes = await makePdf(313.9, 216, (doc) => {
+      const at = (v: number) => v * MM_TO_PT;
+      const page = doc.getPage(0);
+      page.setTrimBox(at(3), at(3), at(307.9), at(210));
+      page.setCropBox(at(3), at(3), at(307.9), at(210));
+    });
+    expect(await check(bytes)).toMatchObject({ verdict: 'match', basis: 'trim' });
+  });
+
+  it('accepts a page cropped to its bleed whose trim box repeats the crop', async () => {
+    const bytes = await makePdf(333.9, 236, (doc) => {
+      const at = (v: number) => v * MM_TO_PT;
+      const page = doc.getPage(0);
+      page.setTrimBox(at(10), at(10), at(313.9), at(216));
+      page.setCropBox(at(10), at(10), at(313.9), at(216));
+    });
+    expect(await check(bytes)).toMatchObject({ verdict: 'match', basis: 'page' });
+  });
+
+  it('ignores a trim box that differs from the page only by rounding', async () => {
+    const bytes = await makePdf(314.2, 216.3, (doc) =>
+      doc.getPage(0).setTrimBox(0, 0, 313.9 * MM_TO_PT, 216 * MM_TO_PT),
+    );
     expect(await check(bytes)).toMatchObject({ verdict: 'match', basis: 'page' });
   });
 

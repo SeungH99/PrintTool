@@ -1,15 +1,10 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { PAPER_SOURCE, PAPER_STOCKS } from '@/lib/calculations';
+import { bookRules, calculateBook } from '@/lib/cover/calculate';
 import {
-  calculateCover,
-  calculateSpine,
-  PAPER_SOURCE,
-  PAPER_STOCKS,
-  validateCover,
-  validateSpine,
-} from '@/lib/calculations';
-import {
+  asBinding,
   BOOK_SIZES,
   DEFAULT_INPUTS,
   paperFields,
@@ -26,11 +21,7 @@ import { CoverActions } from './CoverActions';
 import { CoverCheck } from './CoverCheck';
 import { CoverSpread } from './CoverSpread';
 import { ResultPanel } from './ResultPanel';
-import { round, toNum } from './number';
-
-function asBinding(value: string): BookInputs['binding'] {
-  return value === 'saddle' ? 'saddle' : value === 'case' ? 'case' : 'perfect';
-}
+import { round } from './number';
 
 function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -61,69 +52,25 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
       window.history.replaceState(window.history.state, '', pathname + search);
     }
     readLink();
+    // Opening a link in the same tab fires both. Analytics listens to popstate, so go first.
+    window.addEventListener('popstate', readLink, true);
     window.addEventListener('hashchange', readLink);
-    return () => window.removeEventListener('hashchange', readLink);
+    return () => {
+      window.removeEventListener('popstate', readLink, true);
+      window.removeEventListener('hashchange', readLink);
+    };
   }, []);
 
-  const isPerfect = binding === 'perfect';
-  const hasSpine = binding !== 'saddle';
-  const hasCover = binding !== 'case';
-  const usesPrinterSpine = isPerfect && printerSpine !== '';
-
-  function calculate() {
-    const fail = (error: keyof typeof dict.calc.errors) => ({
-      result: null,
-      errorMsg: dict.calc.errors[error],
-    });
-
-    // Only the fields this result depends on; an empty one must not count as 0.
-    const needed = [
-      ...(usesPrinterSpine ? [[t.printerSpine, printerSpine]] : [[t.pages, pages]]),
-      ...(hasSpine && !usesPrinterSpine
-        ? [
-            [t.sheetMm, sheetMm],
-            [t.allowance, allowance],
-          ]
-        : []),
-      ...(hasCover
-        ? [
-            [t.width, width],
-            [t.height, height],
-            [t.bleed, bleed],
-          ]
-        : []),
-    ];
-    const empty = needed.find(([, value]) => Number.isNaN(parseFloat(value)));
-    if (empty) return { result: null, errorMsg: t.missing.replace('{field}', empty[0]) };
-
-    const spineInput = {
-      binding,
-      pages: toNum(pages),
-      sheetMm: toNum(sheetMm),
-      allowanceMm: toNum(allowance),
-    };
-    const spineCheck = validateSpine(spineInput);
-    if (!spineCheck.ok && !usesPrinterSpine) return fail(spineCheck.error);
-    const spine = spineCheck.ok ? calculateSpine(spineInput) : null;
-
-    const givenMm = usesPrinterSpine ? toNum(printerSpine) : null;
-    if (givenMm === 0) return fail('positive');
-    const spineMm = givenMm ?? spine?.spineMm ?? null;
-    if (!hasCover) return { result: { spine, spineMm, cover: null }, errorMsg: null };
-
-    const coverInput = {
-      trimWmm: toNum(width),
-      trimHmm: toNum(height),
-      spineMm: spineMm ?? 0,
-      flapMm: isPerfect ? toNum(flap) : 0,
-      bleedMm: toNum(bleed),
-    };
-    const coverCheck = validateCover(coverInput);
-    if (!coverCheck.ok) return fail(coverCheck.error);
-    const cover = { input: coverInput, size: calculateCover(coverInput) };
-    return { result: { spine, spineMm, cover }, errorMsg: null };
+  const { hasSpine, hasCover, hasFlap, usesPrinterSpine } = bookRules(inputs);
+  const book = calculateBook(inputs);
+  const result = book.ok ? book : null;
+  let errorMsg: string | undefined;
+  if (!book.ok) {
+    errorMsg =
+      'missing' in book
+        ? t.missing.replace('{field}', String(t[book.missing]))
+        : dict.calc.errors[book.error];
   }
-  const { result, errorMsg } = calculate();
 
   const fields = (
     <div className="flex flex-col gap-8">
@@ -217,7 +164,7 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
               />
             </>
           )}
-          {isPerfect && (
+          {hasFlap && (
             <>
               <NumberField
                 label={t.flap}

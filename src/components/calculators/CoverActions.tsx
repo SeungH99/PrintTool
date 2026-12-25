@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { CoverInput } from '@/lib/calculations';
 import type { Dictionary } from '@/i18n/dictionaries/ko';
-import { buttonClass } from '@/components/ui/buttonClass';
+import { Button } from '@/components/ui/Button';
 import { trackEvent } from '@/lib/analytics';
 import type { BookInputs } from '@/lib/cover/inputs';
 import { buildInquiry } from '@/lib/cover/inquiry';
@@ -48,7 +48,6 @@ export function CoverActions({
   const isCase = inputs.binding === 'case';
   const inquiry = ready ? buildInquiry(inputs, spineMm, t) : null;
   const shown = message?.inputs === inputs ? message : null;
-  const secondary = `${buttonClass({ variant: 'secondary' })} disabled:cursor-not-allowed disabled:opacity-50`;
 
   async function makeTemplate() {
     if (!cover) return;
@@ -85,35 +84,35 @@ export function CoverActions({
     <div className="flex flex-col gap-3 border-t border-hairline pt-5 text-xs leading-relaxed text-mute">
       <div className="flex flex-wrap gap-2">
         {!isCase && (
-          <button
-            type="button"
-            disabled={!cover || making}
-            onClick={() => void makeTemplate()}
-            className={`${buttonClass()} disabled:cursor-not-allowed disabled:opacity-50`}
-          >
+          <Button type="button" disabled={!cover || making} onClick={() => void makeTemplate()}>
             {a.template}
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           type="button"
+          variant="secondary"
           disabled={!inquiry}
           onClick={() => inquiry && void copy(inquiry, a.inquiryCopied, 'cover-inquiry')}
-          className={secondary}
         >
           {a.inquiry}
-        </button>
-        <button type="button" onClick={copyLink} className={secondary}>
+        </Button>
+        <Button type="button" variant="secondary" onClick={copyLink}>
           {a.link}
-        </button>
+        </Button>
       </div>
 
       <div role="status" className={shown ? 'text-[13px] text-ink' : 'sr-only'}>
         {shown?.text}
       </div>
       {shown?.fallback && (
-        <p className="m-0 select-all whitespace-pre-wrap break-all rounded-sm bg-hairline-soft p-3 text-body">
-          {shown.fallback}
-        </p>
+        <textarea
+          readOnly
+          rows={4}
+          value={shown.fallback}
+          aria-label={a.copyFailed}
+          onFocus={(e) => e.target.select()}
+          className="w-full rounded-sm border border-hairline bg-hairline-soft p-3 text-body"
+        />
       )}
 
       <p className="m-0">{isCase ? a.inquiryCaseNote : a.templateNote}</p>

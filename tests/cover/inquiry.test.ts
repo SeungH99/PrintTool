@@ -20,8 +20,8 @@ describe('buildInquiry', () => {
   });
 
   it('asks the printer to confirm a spine they gave', () => {
-    const text = write({ printerSpine: '13', pages: '' }, 13);
-    expect(text).toContain('13.0 mm');
+    const text = write({ printerSpine: '12.25', pages: '' });
+    expect(text).toContain('12.25 mm');
     expect(text).not.toContain('예상값');
     expect(text).not.toContain(`- ${t.pages}`);
   });

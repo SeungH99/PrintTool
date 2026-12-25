@@ -17,6 +17,11 @@ export interface BookInputs {
   bleed: string;
 }
 
+/** Any string to a binding; an unknown one becomes the default. */
+export function asBinding(value: string): BookInputs['binding'] {
+  return value === 'saddle' || value === 'case' ? value : 'perfect';
+}
+
 export const BOOK_SIZES: Record<string, readonly [number, number]> = {
   A5: [148, 210],
   B5: [182, 257],

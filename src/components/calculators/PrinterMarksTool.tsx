@@ -14,6 +14,7 @@ import { Dropzone } from './Dropzone';
 import { buttonClass } from '@/components/ui/buttonClass';
 import { round, toNum } from './number';
 import { trackEvent } from '@/lib/analytics';
+import { MAX_PDF_BYTES } from '@/lib/utils/limits';
 
 type Phase = 'empty' | 'selected' | 'applying' | 'done' | 'error';
 
@@ -121,7 +122,7 @@ export function PrinterMarksTool({ dict, locale, eyebrow, title, desc }: Calcula
     setTrimMm(null);
     setThumb(null);
     try {
-      if (f.size > 100 * 1024 * 1024) throw new Error('File too large');
+      if (f.size > MAX_PDF_BYTES) throw new Error('File too large');
       const buffer = await f.arrayBuffer();
       const doc = await PDFDocument.load(buffer);
       if (doc.getPageCount() === 0) throw new Error('PDF has no pages');

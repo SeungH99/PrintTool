@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, cmyk, degrees, type PDFFont } from 'pdf-lib';
 import { calculateCover, type CoverInput } from '@/lib/calculations';
 import { MM_TO_PT } from '@/lib/convert/page-geometry';
-import { round } from '@/lib/utils/round';
+import { round } from '@/lib/utils/number';
 
 /** Longest page side a PDF viewer has to accept: 14,400 pt. */
 const MAX_SIDE_PT = 14_400;
@@ -30,7 +30,7 @@ export async function buildCoverTemplate(input: CoverInput): Promise<Uint8Array>
   const size = calculateCover(input);
   const pageW = size.widthMm * MM_TO_PT;
   const pageH = size.heightMm * MM_TO_PT;
-  if (Math.max(pageW, pageH) > MAX_SIDE_PT) throw new RangeError('page too large');
+  if (Math.max(pageW, pageH) > MAX_SIDE_PT + 1e-6) throw new RangeError('page too large');
 
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);

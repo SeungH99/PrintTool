@@ -54,7 +54,7 @@ describe('cover actions', () => {
     setup();
     fireEvent.click(button(t.actions.link));
     expect(await screen.findByText(t.actions.copyFailed)).toBeInTheDocument();
-    expect(screen.getByText(/#book=1/)).toBeInTheDocument();
+    expect(screen.getByDisplayValue(/#book=1/)).toBeInTheDocument();
   });
 
   it('disables what needs a result while an input is wrong, but not the link', () => {
@@ -122,7 +122,38 @@ describe('cover check', () => {
 
     set(t.printerSpine, '13.4');
     expect(screen.getByText(t.check.width)).toBeInTheDocument();
-    expect(screen.getByText(t.check.widthNarrow.replace('{mm}', '1.5'))).toBeInTheDocument();
+    expect(
+      screen.getByText(`${t.check.widthNarrow.replace('{mm}', '1.5')} ${t.check.widthHint}`),
+    ).toBeInTheDocument();
+  });
+
+  it('gives a saddle-stitched cover advice that fits it', async () => {
+    setup();
+    set(t.binding, 'saddle');
+    upload(await pdf(310, 216));
+    await screen.findByText(t.check.width);
+    expect(screen.getByText(new RegExp(t.check.widthHintSaddle))).toBeInTheDocument();
+  });
+
+  it('keeps the keyboard focus on the check when its controls change', async () => {
+    setup();
+    const input = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(document.body).toHaveFocus();
+    input().focus();
+    upload(await pdf(313.9, 216));
+    await screen.findByText(t.check.match);
+    expect(button(t.check.change)).toHaveFocus();
+    fireEvent.click(button(t.check.change));
+    expect(input()).toHaveFocus();
+  });
+
+  it('takes a new file dropped on the result', async () => {
+    setup();
+    upload(await pdf(307.9, 210));
+    const verdict = await screen.findByText(t.check.bleed);
+    fireEvent.drop(verdict, { dataTransfer: { files: [await pdf(313.9, 216, 'fixed.pdf')] } });
+    expect(await screen.findByText(t.check.match)).toBeInTheDocument();
+    expect(screen.getByText('fixed.pdf')).toBeInTheDocument();
   });
 
   it('keeps the file while an input is empty', async () => {

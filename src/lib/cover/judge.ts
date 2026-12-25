@@ -4,8 +4,8 @@ import { calculateCover, type CoverInput, type CoverResult } from '@/lib/calcula
 export interface CoverFile {
   pageCount: number;
   page: CoverResult;
-  /** Set only when the file marks a trim smaller than its page. */
-  trim: (CoverResult & { marginMm: number }) | null;
+  /** Set only when the file marks a trim smaller than its sheet. */
+  trim: (CoverResult & { marginMm: number; bleedMarked: boolean }) | null;
 }
 
 export type CoverVerdict = 'match' | 'bleed' | 'width' | 'swapped' | 'size';
@@ -20,43 +20,56 @@ export interface CoverJudgement {
   widthDiffMm: number;
   /** Bleed the file has on its shortest side. Meaningful only for the 'bleed' verdict. */
   bleedMm: number;
+  /** The space around the trim is wider than the bleed and may hold only crop marks. */
+  bleedAssumed: boolean;
 }
 
-export const TOLERANCE_MM = 0.5;
+/** Allowed difference of a full width or height, so half of it per side for the bleed. */
+const TOLERANCE_MM = 0.5;
 const near = (a: number, b: number) => Math.abs(a - b) <= TOLERANCE_MM + 1e-6;
+const nearSize = (a: CoverResult, b: CoverResult) =>
+  near(a.widthMm, b.widthMm) && near(a.heightMm, b.heightMm);
+
+function judgeAs(
+  { basis, file, need }: Pick<CoverJudgement, 'basis' | 'file' | 'need'>,
+  enoughBleed: boolean,
+  onlyBleedShort: boolean,
+): CoverVerdict {
+  if (nearSize(file, need)) return enoughBleed ? 'match' : 'bleed';
+  if (near(file.heightMm, need.heightMm)) return 'width';
+  if (nearSize({ widthMm: file.heightMm, heightMm: file.widthMm }, need)) return 'swapped';
+  return basis === 'page' && onlyBleedShort ? 'bleed' : 'size';
+}
 
 /** Compares size and bleed only. It cannot tell whether the artwork reaches the bleed. */
-export function judgeCover(cover: CoverFile, input: CoverInput): CoverJudgement {
+export function judgeCover({ page, trim }: CoverFile, input: CoverInput): CoverJudgement {
+  const pageNeed = calculateCover(input);
   const trimNeed = calculateCover({ ...input, bleedMm: 0 });
-  const basis = cover.trim ? 'trim' : 'page';
-  const file = cover.trim
-    ? { widthMm: cover.trim.widthMm, heightMm: cover.trim.heightMm }
-    : cover.page;
-  const need = cover.trim ? trimNeed : calculateCover(input);
 
-  const extraW = (file.widthMm - trimNeed.widthMm) / 2;
-  const extraH = (file.heightMm - trimNeed.heightMm) / 2;
-  const bleedMm = Math.max(0, cover.trim ? cover.trim.marginMm : Math.min(extraW, extraH));
-
-  const sameWidth = near(file.widthMm, need.widthMm);
-  const sameHeight = near(file.heightMm, need.heightMm);
-  // Without a trim box, an even border narrower than the bleed means the bleed is short.
-  const evenBorder =
-    near(extraW, extraH) && Math.min(extraW, extraH) >= -TOLERANCE_MM && extraW < input.bleedMm;
-
-  let verdict: CoverVerdict;
-  if (sameWidth && sameHeight) {
-    const enough = !cover.trim || bleedMm >= input.bleedMm || near(bleedMm, input.bleedMm);
-    verdict = enough ? 'match' : 'bleed';
-  } else if (sameHeight) {
-    verdict = 'width';
-  } else if (near(file.widthMm, need.heightMm) && near(file.heightMm, need.widthMm)) {
-    verdict = 'swapped';
-  } else if (!cover.trim && evenBorder) {
-    verdict = 'bleed';
-  } else {
-    verdict = 'size';
+  // A trim box can repeat a view cropped to the bleed. Then the page is what counts.
+  if (trim && !nearSize(trim, trimNeed) && nearSize(trim, page) && nearSize(page, pageNeed)) {
+    trim = null;
   }
 
-  return { verdict, basis, file, need, widthDiffMm: file.widthMm - need.widthMm, bleedMm };
+  const compared = trim
+    ? { basis: 'trim' as const, file: trim, need: trimNeed }
+    : { basis: 'page' as const, file: page, need: pageNeed };
+  const extraW = page.widthMm - trimNeed.widthMm;
+  const extraH = page.heightMm - trimNeed.heightMm;
+  const bleedMm = Math.max(0, trim ? trim.marginMm : Math.min(extraW, extraH) / 2);
+
+  // Without a trim box, an even border narrower than the bleed means the bleed is short.
+  const evenBorder =
+    near(extraW, extraH) &&
+    Math.min(extraW, extraH) >= -TOLERANCE_MM &&
+    Math.max(extraW, extraH) / 2 < input.bleedMm;
+  const enoughBleed = !trim || bleedMm >= input.bleedMm - TOLERANCE_MM / 2 - 1e-6;
+
+  return {
+    ...compared,
+    verdict: judgeAs(compared, enoughBleed, evenBorder),
+    widthDiffMm: compared.file.widthMm - compared.need.widthMm,
+    bleedMm,
+    bleedAssumed: trim !== null && !trim.bleedMarked && bleedMm > input.bleedMm + TOLERANCE_MM,
+  };
 }
