@@ -18,6 +18,7 @@ export function ResultPanel({
   badge,
   diagram,
   rows,
+  actions,
   note,
 }: {
   resultLabel: string;
@@ -29,6 +30,8 @@ export function ResultPanel({
   badge?: ReactNode;
   diagram?: ReactNode;
   rows?: ResultRow[];
+  /** What the user can do with the result, shown between the rows and the footnote. */
+  actions?: ReactNode;
   note?: ReactNode;
 }) {
   return (
@@ -74,6 +77,8 @@ export function ResultPanel({
             ))}
           </div>
         )}
+
+        {actions}
 
         {note && (
           <p className="mt-4 border-t border-hairline pt-3.5 text-xs leading-relaxed text-mute">

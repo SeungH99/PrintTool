@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   calculateCover,
   calculateSpine,
@@ -8,28 +8,27 @@ import {
   PAPER_STOCKS,
   validateCover,
   validateSpine,
-  type SpineInput,
 } from '@/lib/calculations';
+import {
+  BOOK_SIZES,
+  DEFAULT_INPUTS,
+  paperFields,
+  sizeFields,
+  type BookInputs,
+} from '@/lib/cover/inputs';
+import { decodeInputs } from '@/lib/cover/link';
 import type { CalculatorProps } from './types';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { NumberField } from '@/components/ui/NumberField';
 import { SelectField } from '@/components/ui/SelectField';
 import { CalculatorShell } from './CalculatorShell';
+import { CoverActions } from './CoverActions';
+import { CoverCheck } from './CoverCheck';
 import { CoverSpread } from './CoverSpread';
 import { ResultPanel } from './ResultPanel';
 import { round, toNum } from './number';
 
-type Binding = SpineInput['binding'];
-
-const SIZES: Record<string, [number, number]> = {
-  A5: [148, 210],
-  B5: [182, 257],
-  A4: [210, 297],
-};
-const DEFAULT_PAPER = 'cream-100';
-const sheetMmOf = (paperId: string) => PAPER_STOCKS.find((stock) => stock.id === paperId)?.sheetMm;
-
-function asBinding(value: string): Binding {
+function asBinding(value: string): BookInputs['binding'] {
   return value === 'saddle' ? 'saddle' : value === 'case' ? 'case' : 'perfect';
 }
 
@@ -44,42 +43,32 @@ function FieldGroup({ title, children }: { title: string; children: ReactNode })
 
 export function SpineCalculator({ dict, locale, eyebrow, title, desc }: CalculatorProps) {
   const t = dict.calc.spine;
-  const [binding, setBinding] = useState<Binding>('perfect');
-  const [pages, setPages] = useState('200');
-  const [paper, setPaper] = useState(DEFAULT_PAPER);
-  const [sheetMm, setSheetMm] = useState(String(sheetMmOf(DEFAULT_PAPER)));
-  const [allowance, setAllowance] = useState('0.5');
-  const [size, setSize] = useState('A5');
-  const [width, setWidth] = useState('148');
-  const [height, setHeight] = useState('210');
-  const [printerSpine, setPrinterSpine] = useState('');
-  const [flap, setFlap] = useState('0');
-  const [bleed, setBleed] = useState('3');
+  const [inputs, setInputs] = useState(DEFAULT_INPUTS);
+  const [fromLink, setFromLink] = useState(false);
+  const { binding, pages, paper, sheetMm, allowance, size, width, height } = inputs;
+  const { printerSpine, flap, bleed } = inputs;
+  const patch = (change: Partial<BookInputs>) => setInputs((prev) => ({ ...prev, ...change }));
+
+  useEffect(() => {
+    function readLink() {
+      const shared = decodeInputs(window.location.hash);
+      if (!shared) return;
+      setInputs(shared);
+      setFromLink(true);
+      // Drop the values from the address: they go stale on the first edit, and analytics
+      // would otherwise report them as part of the page URL.
+      const { pathname, search } = window.location;
+      window.history.replaceState(window.history.state, '', pathname + search);
+    }
+    readLink();
+    window.addEventListener('hashchange', readLink);
+    return () => window.removeEventListener('hashchange', readLink);
+  }, []);
 
   const isPerfect = binding === 'perfect';
   const hasSpine = binding !== 'saddle';
   const hasCover = binding !== 'case';
   const usesPrinterSpine = isPerfect && printerSpine !== '';
-
-  function onPaper(id: string) {
-    setPaper(id);
-    const preset = sheetMmOf(id);
-    if (preset) setSheetMm(String(preset));
-  }
-
-  function onSheetMm(value: string) {
-    setSheetMm(value);
-    setPaper('custom');
-  }
-
-  function onSize(id: string) {
-    setSize(id);
-    const preset = SIZES[id];
-    if (preset) {
-      setWidth(String(preset[0]));
-      setHeight(String(preset[1]));
-    }
-  }
 
   function calculate() {
     const fail = (error: keyof typeof dict.calc.errors) => ({
@@ -136,8 +125,11 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
   }
   const { result, errorMsg } = calculate();
 
-  const inputs = (
+  const fields = (
     <div className="flex flex-col gap-8">
+      <div role="status" className={fromLink ? 'text-[13px] leading-relaxed text-body' : 'sr-only'}>
+        {fromLink && t.fromLink}
+      </div>
       <FieldGroup title={t.bookGroup}>
         <SelectField
           label={t.binding}
@@ -147,12 +139,12 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
             { value: 'saddle', label: t.bindingSaddle },
             { value: 'case', label: t.bindingCase },
           ]}
-          onChange={(v) => setBinding(asBinding(v))}
+          onChange={(v) => patch({ binding: asBinding(v) })}
         />
         <NumberField
           label={t.pages}
           value={pages}
-          onChange={setPages}
+          onChange={(v) => patch({ pages: v })}
           suffix={t.pagesUnit}
           helper={t.pagesHelper}
         />
@@ -168,19 +160,19 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
                 })),
                 { value: 'custom', label: t.custom },
               ]}
-              onChange={onPaper}
+              onChange={(v) => patch({ paper: v, ...paperFields(v) })}
             />
             <NumberField
               label={t.sheetMm}
               value={sheetMm}
-              onChange={onSheetMm}
+              onChange={(v) => patch({ sheetMm: v, paper: 'custom' })}
               suffix="mm"
               helper={t.sheetMmHelper}
             />
             <NumberField
               label={t.allowance}
               value={allowance}
-              onChange={setAllowance}
+              onChange={(v) => patch({ allowance: v })}
               suffix="mm"
               helper={t.allowanceHelper}
             />
@@ -194,25 +186,35 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
             label={t.size}
             value={size}
             options={[
-              ...Object.entries(SIZES).map(([id, [w, h]]) => ({
+              ...Object.entries(BOOK_SIZES).map(([id, [w, h]]) => ({
                 value: id,
                 label: `${id} (${w} × ${h} mm)`,
               })),
               { value: 'custom', label: t.custom },
             ]}
-            onChange={onSize}
+            onChange={(v) => patch({ size: v, ...sizeFields(v) })}
           />
           <NumberField
             label={t.bleed}
             value={bleed}
-            onChange={setBleed}
+            onChange={(v) => patch({ bleed: v })}
             suffix="mm"
             helper={t.bleedHelper}
           />
           {size === 'custom' && (
             <>
-              <NumberField label={t.width} value={width} onChange={setWidth} suffix="mm" />
-              <NumberField label={t.height} value={height} onChange={setHeight} suffix="mm" />
+              <NumberField
+                label={t.width}
+                value={width}
+                onChange={(v) => patch({ width: v })}
+                suffix="mm"
+              />
+              <NumberField
+                label={t.height}
+                value={height}
+                onChange={(v) => patch({ height: v })}
+                suffix="mm"
+              />
             </>
           )}
           {isPerfect && (
@@ -220,14 +222,14 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
               <NumberField
                 label={t.flap}
                 value={flap}
-                onChange={setFlap}
+                onChange={(v) => patch({ flap: v })}
                 suffix="mm"
                 helper={t.flapHelper}
               />
               <NumberField
                 label={t.printerSpine}
                 value={printerSpine}
-                onChange={setPrinterSpine}
+                onChange={(v) => patch({ printerSpine: v })}
                 suffix="mm"
                 helper={t.printerSpineHelper}
               />
@@ -284,6 +286,15 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
         ) : undefined
       }
       rows={rows}
+      actions={
+        <CoverActions
+          t={t}
+          inputs={inputs}
+          ready={result !== null}
+          spineMm={result?.spineMm ?? null}
+          cover={cover?.input ?? null}
+        />
+      }
       note={
         hasSpine ? (
           <>
@@ -313,8 +324,13 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
       backHref={`/${locale}`}
       backLabel={dict.calc.back}
       inputsLabel={dict.calc.inputs}
-      inputs={inputs}
-      results={results}
+      inputs={fields}
+      results={
+        <div className="flex flex-col gap-4">
+          {results}
+          {hasCover && <CoverCheck t={t.check} input={cover?.input ?? null} />}
+        </div>
+      }
       guideTitle={dict.calc.guideTitle}
       guide={t.guide}
     />

@@ -1,0 +1,158 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import type { CoverInput, CoverResult } from '@/lib/calculations';
+import type { Dictionary } from '@/i18n/dictionaries/ko';
+import { trackEvent } from '@/lib/analytics';
+import { judgeCover, type CoverFile, type CoverJudgement } from '@/lib/cover/judge';
+import { Dropzone } from './Dropzone';
+import { round } from './number';
+
+const MAX_BYTES = 100 * 1024 * 1024;
+
+type Labels = Dictionary['calc']['spine']['check'];
+type State =
+  | { phase: 'empty' }
+  | { phase: 'error' }
+  | { phase: 'reading'; name: string }
+  | { phase: 'read'; name: string; file: CoverFile };
+
+const sizeText = ({ widthMm, heightMm }: CoverResult) =>
+  `${round(widthMm)} × ${round(heightMm)} mm`;
+
+function verdictNote(t: Labels, judgement: CoverJudgement, bleedMm: number): string {
+  const { verdict, widthDiffMm } = judgement;
+  switch (verdict) {
+    case 'match':
+      return t.matchNote;
+    case 'bleed':
+      return t.bleedNote
+        .replace('{need}', round(bleedMm))
+        .replace('{have}', round(judgement.bleedMm));
+    case 'width':
+      return (widthDiffMm < 0 ? t.widthNarrow : t.widthWide).replace(
+        '{mm}',
+        round(Math.abs(widthDiffMm)),
+      );
+    case 'swapped':
+      return t.swappedNote;
+    case 'size':
+      return t.sizeNote;
+  }
+}
+
+function Verdict({ t, file, input }: { t: Labels; file: CoverFile; input: CoverInput }) {
+  const judgement = judgeCover(file, input);
+  const { verdict, basis, need } = judgement;
+  const rows = [
+    [t.fileSize, sizeText(judgement.file)],
+    [t.needSize, sizeText(need)],
+  ];
+  return (
+    <>
+      <div
+        className={`rounded-md border px-4 py-3.5 ${
+          verdict === 'match'
+            ? 'border-hairline bg-hairline-soft'
+            : 'border-[#f6dca8] bg-warning-soft'
+        }`}
+      >
+        <div className="text-base font-semibold text-ink">{t[verdict]}</div>
+        <p className="m-0 mt-1 text-[13px] leading-relaxed text-body">
+          {verdictNote(t, judgement, input.bleedMm)}
+        </p>
+      </div>
+      <dl className="m-0 mt-3">
+        {rows.map(([label, value]) => (
+          <div
+            key={label}
+            className="flex items-center justify-between gap-4 border-b border-hairline py-3 text-sm"
+          >
+            <dt className="text-body">{label}</dt>
+            <dd className="m-0 text-right font-medium tabular-nums text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="m-0 mt-3 text-xs leading-relaxed text-mute">
+        {basis === 'trim' ? t.basisTrim : t.basisPage}
+      </p>
+      {file.pageCount > 1 && (
+        <p className="m-0 mt-1 text-xs leading-relaxed text-mute">
+          {t.firstPage.replace('{pages}', String(file.pageCount))}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Compares a finished cover PDF with the calculated size. The file never leaves the browser. */
+export function CoverCheck({ t, input }: { t: Labels; input: CoverInput | null }) {
+  const [state, setState] = useState<State>({ phase: 'empty' });
+  const latest = useRef(0);
+
+  async function select(file: File) {
+    const id = ++latest.current;
+    setState({ phase: 'reading', name: file.name });
+    let next: State;
+    try {
+      if (file.size > MAX_BYTES) throw new Error('File too large');
+      const { readCoverFile } = await import('@/lib/cover/read-file');
+      const cover = await readCoverFile(new Uint8Array(await file.arrayBuffer()));
+      next = { phase: 'read', name: file.name, file: cover };
+    } catch {
+      next = { phase: 'error' };
+    }
+    if (id !== latest.current) return; // another file was chosen meanwhile
+    setState(next);
+    if (next.phase === 'read') trackEvent('tool_complete', { tool: 'cover-check' });
+  }
+
+  function reset() {
+    latest.current++;
+    setState({ phase: 'empty' });
+  }
+
+  const hasFile = state.phase === 'reading' || state.phase === 'read';
+
+  return (
+    <section className="rounded-lg border border-hairline bg-elevated p-6">
+      <h2 className="m-0 text-lg font-semibold tracking-tight">{t.title}</h2>
+      <p className="m-0 mb-4 mt-1.5 text-[13px] leading-relaxed text-body">{t.desc}</p>
+
+      {!hasFile && (
+        <Dropzone
+          accept="application/pdf,.pdf"
+          isError={state.phase === 'error'}
+          onFile={(file) => void select(file)}
+          labels={t}
+        />
+      )}
+      {hasFile && (
+        <div className="mb-3 flex items-center justify-between gap-3 text-sm">
+          <span className="min-w-0 truncate font-medium text-ink">{state.name}</span>
+          <button
+            type="button"
+            onClick={reset}
+            className="shrink-0 text-[13px] text-link underline underline-offset-2"
+          >
+            {t.change}
+          </button>
+        </div>
+      )}
+      <div role="status">
+        {state.phase === 'error' && (
+          <span className="sr-only">
+            {t.errTitle}. {t.errDesc}
+          </span>
+        )}
+        {state.phase === 'reading' && <p className="m-0 text-sm text-body">{t.reading}</p>}
+        {state.phase === 'read' &&
+          (input ? (
+            <Verdict t={t} file={state.file} input={input} />
+          ) : (
+            <p className="m-0 text-sm text-body">{t.needInputs}</p>
+          ))}
+      </div>
+    </section>
+  );
+}
