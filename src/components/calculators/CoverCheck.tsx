@@ -2,8 +2,8 @@
 
 import type { CoverInput, CoverResult } from '@/lib/calculations';
 import type { Dictionary } from '@/i18n/dictionaries/ko';
-import type { ReadFile } from '@/lib/checklist/state';
-import { judgeCover, type CoverFile, type CoverJudgement } from '@/lib/cover/judge';
+import { judgeCover, widthText, type CoverFile, type CoverJudgement } from '@/lib/cover/judge';
+import type { ReadFile } from '@/lib/pdf/read-file';
 import { PdfCheckCard, VerdictBox } from './PdfCheckCard';
 import { round } from './number';
 
@@ -13,8 +13,7 @@ const sizeText = ({ widthMm, heightMm }: CoverResult) =>
   `${round(widthMm)} × ${round(heightMm)} mm`;
 
 function verdictNote(t: Labels, judgement: CoverJudgement, input: CoverInput): string {
-  const { verdict, widthDiffMm } = judgement;
-  switch (verdict) {
+  switch (judgement.verdict) {
     case 'match':
       return judgement.bleedAssumed ? `${t.bleedAssumed} ${t.matchNote}` : t.matchNote;
     case 'bleed':
@@ -22,13 +21,9 @@ function verdictNote(t: Labels, judgement: CoverJudgement, input: CoverInput): s
         .replace('{need}', round(input.bleedMm))
         .replace('{have}', round(judgement.bleedMm));
     case 'width':
-      return [
-        (widthDiffMm < 0 ? t.widthNarrow : t.widthWide).replace(
-          '{mm}',
-          round(Math.abs(widthDiffMm)),
-        ),
-        input.spineMm > 0 ? t.widthHint : t.widthHintSaddle,
-      ].join(' ');
+      return [widthText(judgement, t), input.spineMm > 0 ? t.widthHint : t.widthHintSaddle].join(
+        ' ',
+      );
     case 'swapped':
       return t.swappedNote;
     case 'size':

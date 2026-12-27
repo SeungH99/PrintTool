@@ -70,7 +70,7 @@ for (const [locale, dict] of [
     const list = page.getByRole('region', { name: f.title });
     await expect(list.getByText(f.spineStale)).toBeVisible();
     await expect(list.getByText(f.remaining.replace('{n}', '10'))).toBeVisible();
-    await list.getByRole('button', { name: f.confirmSpine }).focus();
+    await list.getByRole('button', { name: f.spineAgain }).focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Space');

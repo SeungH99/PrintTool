@@ -15,6 +15,7 @@ export function ToggleField({
       <span className="inline-flex h-10 items-center">
         <input
           type="checkbox"
+          autoComplete="off" // see NumberField
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
           aria-label={label}

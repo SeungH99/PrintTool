@@ -6,12 +6,12 @@ import {
   interiorTarget,
   type BookResult,
 } from '@/lib/cover/calculate';
-import { bookFacts, type Fact } from '@/lib/cover/inquiry';
-import { judgeCover } from '@/lib/cover/judge';
+import { asTyped, bookFacts, type Fact } from '@/lib/cover/inquiry';
+import { judgeCover, widthText } from '@/lib/cover/judge';
 import { judgeInterior, type InteriorJudgement } from '@/lib/interior/judge';
 import { interiorTitle } from '@/lib/interior/title';
 import { round, toNum } from '@/lib/utils/number';
-import { isSpineCurrent, MANUAL_IDS, type BookState, type ManualId } from './state';
+import { isSpineCurrent, MANUAL_IDS, type AnswerId, type BookState, type ManualId } from './state';
 
 type Labels = Dictionary['calc']['spine'];
 
@@ -22,7 +22,9 @@ interface Finding {
   status: CheckStatus;
   detail: string;
   /** What the user can answer to settle the item without changing the book or the file. */
-  action?: 'confirmSpine' | 'noBleed';
+  action?: AnswerId;
+  /** Whether that answer was given, so it can be taken back. */
+  isAnswered?: boolean;
 }
 
 export interface AutoItem extends Finding {
@@ -48,13 +50,17 @@ const unchecked = (detail: string): Finding => ({ status: 'unchecked', detail })
 
 function checkSpine(state: BookState, book: BookResult, t: Labels): Finding {
   const { inputs } = state;
-  if (!bookRules(inputs).usesPrinterSpine) return unchecked(t.final.spineEstimate);
   if (!book.ok) return unchecked(t.final.needInputs);
-  if (!isSpineCurrent(state)) {
-    return { status: 'todo', detail: t.final.spineStale, action: 'confirmSpine' };
-  }
-  // As the printer gave it, not rounded.
-  return { status: 'done', detail: t.final.spineGiven.replace('{mm}', inputs.printerSpine) };
+  if (!bookRules(inputs).usesPrinterSpine) return unchecked(t.final.spineEstimate);
+  const given = t.final.spineGiven.replace('{mm}', asTyped(inputs.printerSpine));
+  if (isSpineCurrent(state)) return { status: 'done', detail: given };
+  const isAnswered = state.checked.includes('spineAgain');
+  return {
+    status: isAnswered ? 'done' : 'todo',
+    detail: isAnswered ? given : t.final.spineStale,
+    action: 'spineAgain',
+    isAnswered,
+  };
 }
 
 function checkFit({ inputs }: BookState, t: Labels): Finding {
@@ -80,31 +86,31 @@ function checkPages(state: BookState, judgement: InteriorJudgement | null, t: La
     status: typed === count ? 'done' : 'todo',
     detail: (typed === count ? t.final.pagesSame : t.final.pagesDiffer)
       .replace('{count}', String(count))
-      .replace('{pages}', inputs.pages),
+      .replace('{pages}', asTyped(inputs.pages)),
   };
 }
 
 function checkInterior(state: BookState, judgement: InteriorJudgement | null, t: Labels): Finding {
   if (!state.interior) return unchecked(t.final.noFile);
   if (!judgement) return unchecked(t.final.needInputs);
-  const title = `${interiorTitle(judgement, t.interior)}.`;
-  if (judgement.problems > 0) return { status: 'todo', detail: title };
-  if (judgement.groups.every((g) => g.verdict === 'ok')) return { status: 'done', detail: title };
-  if (state.checked.includes('noBleed')) {
-    return { status: 'done', detail: `${title} ${t.final.noBleedAccepted}` };
-  }
-  return { status: 'todo', detail: title, action: 'noBleed' };
+  const { groups, problems } = judgement;
+  let detail = `${interiorTitle(judgement, t.interior)}.`;
+  if (groups.some((g) => g.bleedAssumed)) detail += ` ${t.check.bleedAssumed}`;
+  if (problems > 0) return { status: 'todo', detail };
+  if (groups.every((g) => g.verdict === 'ok')) return { status: 'done', detail };
+  const isAnswered = state.checked.includes('noBleed');
+  if (isAnswered) detail += ` ${t.final.noBleedAccepted}`;
+  return { status: isAnswered ? 'done' : 'todo', detail, action: 'noBleed', isAnswered };
 }
 
 function checkCover({ cover }: BookState, book: BookResult, t: Labels): Finding {
   if (!cover) return unchecked(t.final.noFile);
   if (!book.ok || !book.cover) return unchecked(t.final.needInputs);
-  const { verdict, widthDiffMm } = judgeCover(cover.file, book.cover.input);
+  const judgement = judgeCover(cover.file, book.cover.input);
+  const { verdict } = judgement;
   const parts = [`${t.check[verdict]}.`];
-  if (verdict === 'width') {
-    const text = widthDiffMm < 0 ? t.check.widthNarrow : t.check.widthWide;
-    parts.push(text.replace('{mm}', round(Math.abs(widthDiffMm))));
-  }
+  if (verdict === 'width') parts.push(widthText(judgement, t.check));
+  if (verdict === 'match' && judgement.bleedAssumed) parts.push(t.check.bleedAssumed);
   const { pageCount } = cover.file;
   if (pageCount > 1) parts.push(t.check.firstPage.replace('{pages}', String(pageCount)));
   return { status: verdict === 'match' ? 'done' : 'todo', detail: parts.join(' ') };
@@ -143,7 +149,7 @@ export function buildChecklist(state: BookState, t: Labels): Checklist {
   if (book.ok && book.spineMm !== null) {
     facts.push(
       usesPrinterSpine
-        ? [t.printerSpineLabel, `${inputs.printerSpine} mm`]
+        ? [t.printerSpineLabel, `${asTyped(inputs.printerSpine)} mm`]
         : [t.spineLabel, `${round(book.spineMm)} mm`],
     );
   }

@@ -8,7 +8,7 @@ import { trackEvent } from '@/lib/analytics';
 import type { BookInputs } from '@/lib/cover/inputs';
 import { buildInquiry, hasBookSize } from '@/lib/cover/inquiry';
 import { encodeInputs } from '@/lib/cover/link';
-import { ActionMessage, type Message } from './ActionMessage';
+import { ActionMessage, copyWithMessage, type Message } from './ActionMessage';
 
 function download(bytes: Uint8Array, name: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
@@ -60,13 +60,8 @@ export function CoverActions({
   }
 
   async function copy(value: string, done: string, tool: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setMessage({ text: done, inputs });
-      trackEvent('tool_complete', { tool });
-    } catch {
-      setMessage({ text: a.copyFailed, fallback: value, inputs });
-    }
+    const result = await copyWithMessage(value, { done, failed: a.copyFailed, tool });
+    setMessage({ ...result, inputs });
   }
 
   function copyLink() {

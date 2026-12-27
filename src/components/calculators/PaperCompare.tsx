@@ -52,6 +52,7 @@ export function PaperCompare({
                   <label className="flex cursor-pointer items-center gap-2.5 py-2">
                     <input
                       type="radio"
+                      autoComplete="off" // see NumberField
                       name="compare-paper"
                       checked={isCurrent}
                       onChange={() => onChoose(row.id)}

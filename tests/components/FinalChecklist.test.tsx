@@ -60,11 +60,13 @@ describe('final checklist', () => {
     set(t.printerSpine, '13.4');
     set(t.pages, '204');
     expect(list().getByText(f.spineStale)).toBeInTheDocument();
-    const confirm = list().getByRole('button', { name: f.confirmSpine });
+    const confirm = list().getByRole('button', { name: f.spineAgain });
     confirm.focus();
     fireEvent.click(confirm);
     expect(list().queryByText(f.spineStale)).not.toBeInTheDocument();
-    expect(card()).toContainElement(document.activeElement as HTMLElement);
+    expect(confirm).toHaveFocus();
+    fireEvent.click(list().getByRole('button', { name: f.undo }));
+    expect(list().getByText(f.spineStale)).toBeInTheDocument();
   });
 
   it('settles a book without bleed when nothing reaches its edge', async () => {
@@ -158,6 +160,24 @@ describe('final checklist', () => {
     fireEvent.keyDown(document.body, { key: 'p', ctrlKey: true });
     expect(sheet()).toBeNull();
     expect(document.documentElement.dataset.print).toBeUndefined();
+  });
+
+  it('says what to do, and reports nothing, when the browser cannot print', () => {
+    const gtag = vi.fn();
+    vi.stubGlobal('gtag', gtag);
+    vi.stubGlobal('print', undefined);
+    setup();
+    fireEvent.click(list().getByRole('button', { name: f.print }));
+    expect(list().getByText(f.printMissing)).toBeInTheDocument();
+    expect(sheet()).toBeNull();
+    expect(gtag).not.toHaveBeenCalled();
+  });
+
+  it('keeps the browser from restoring old values over the ones in use', () => {
+    setup();
+    const controls = document.querySelectorAll('select, input:not([type="file"])');
+    expect(controls.length).toBeGreaterThan(20);
+    for (const control of controls) expect(control).toHaveAttribute('autocomplete', 'off');
   });
 
   it('never reports file names', async () => {

@@ -21,6 +21,7 @@ export function SelectField({
       <label className="text-[13px] font-medium text-ink">{label}</label>
       <div className="relative">
         <select
+          autoComplete="off" // see NumberField
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-label={label}

@@ -45,7 +45,56 @@ describe('automatic items', () => {
 
   it('ask again for a printer’s spine given for another page count', () => {
     const stale = item('spine', edit({ printerSpine: '13.4' }), edit({ pages: '204' }));
-    expect(stale).toMatchObject({ status: 'todo', detail: f.spineStale, action: 'confirmSpine' });
+    expect(stale).toMatchObject({ status: 'todo', detail: f.spineStale, action: 'spineAgain' });
+  });
+
+  it('let a confirmation be taken back', () => {
+    const stale = [edit({ printerSpine: '13.4' }), edit({ pages: '204' })];
+    const again: BookAction = { type: 'toggle', id: 'spineAgain' };
+    expect(item('spine', ...stale, again)).toMatchObject({
+      status: 'done',
+      action: 'spineAgain',
+      isAnswered: true,
+    });
+    expect(item('spine', ...stale, again, again)?.status).toBe('todo');
+    const none: BookAction = { type: 'toggle', id: 'noBleed' };
+    expect(item('interior', interior(200, 148, 210), none)).toMatchObject({
+      action: 'noBleed',
+      isAnswered: true,
+    });
+  });
+
+  it('name the spine the cover was sized with, not a slip of the keyboard', () => {
+    const { auto, facts } = list(edit({ printerSpine: '13.4.9' }));
+    expect(auto[0].detail).toContain('13.4 mm');
+    expect(facts).toContainEqual([t.printerSpineLabel, '13.4 mm']);
+  });
+
+  it('do not speak of an estimate that could not be made', () => {
+    expect(item('spine', edit({ pages: '' }))?.detail).toBe(f.needInputs);
+  });
+
+  it('say when space around the trim was only taken for bleed', () => {
+    const page = { widthMm: 168, heightMm: 230 };
+    const margins = { left: 10, right: 10, top: 10, bottom: 10 };
+    const trim = { widthMm: 148, heightMm: 210, margins, bleedMarked: false };
+    const body: BookAction = {
+      type: 'interior',
+      read: { name: 'body.pdf', file: [{ page, trim }] },
+    };
+    expect(item('interior', body)?.detail).toContain(t.check.bleedAssumed);
+    const front: BookAction = {
+      type: 'cover',
+      read: {
+        name: 'cover.pdf',
+        file: {
+          pageCount: 1,
+          page: { widthMm: 327.9, heightMm: 230 },
+          trim: { widthMm: 307.9, heightMm: 210, marginMm: 10, bleedMarked: false },
+        },
+      },
+    };
+    expect(item('cover', front)?.detail).toContain(t.check.bleedAssumed);
   });
 
   it('do not take an unusable printer’s spine for an answer', () => {

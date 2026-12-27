@@ -22,6 +22,8 @@ export function NumberField({
         <input
           type="text"
           inputMode="decimal"
+          // Without this a reload can bring back old values that React does not know of.
+          autoComplete="off"
           value={value}
           onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))}
           disabled={disabled}

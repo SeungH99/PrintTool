@@ -1,5 +1,7 @@
 import { calculateCover, type CoverInput, type CoverResult } from '@/lib/calculations';
+import type { Dictionary } from '@/i18n/dictionaries/ko';
 import { near, nearSize, SIDE_TOLERANCE_MM, TOLERANCE_MM } from '@/lib/pdf/geometry';
+import { round } from '@/lib/utils/number';
 
 /** Sizes read from the first page of a cover PDF, as it is displayed. */
 export interface CoverFile {
@@ -68,3 +70,9 @@ export function judgeCover({ page, trim }: CoverFile, input: CoverInput): CoverJ
     bleedAssumed: trim !== null && !trim.bleedMarked && bleedMm > input.bleedMm + TOLERANCE_MM,
   };
 }
+
+/** How far off the width is, in words. */
+export const widthText = (
+  { widthDiffMm }: CoverJudgement,
+  t: Dictionary['calc']['spine']['check'],
+) => (widthDiffMm < 0 ? t.widthNarrow : t.widthWide).replace('{mm}', round(Math.abs(widthDiffMm)));

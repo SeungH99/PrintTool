@@ -37,16 +37,14 @@ describe('the printer’s spine', () => {
     },
   );
 
-  it('is current again once confirmed or replaced', () => {
+  it('is current again once replaced', () => {
     const stale = [...given, edit({ pages: '204' })];
-    expect(isSpineCurrent(run(...stale, { type: 'confirmSpine' }))).toBe(true);
     expect(isSpineCurrent(run(...stale, edit({ printerSpine: '13.6' })))).toBe(true);
   });
 
-  it('from a link has to be confirmed, since the sender may have changed the book', () => {
+  it('from a link is not taken as current, since the sender may have changed the book', () => {
     const inputs = { ...DEFAULT_INPUTS, printerSpine: '13.4' };
     expect(isSpineCurrent(run({ type: 'link', inputs }))).toBe(false);
-    expect(isSpineCurrent(run({ type: 'link', inputs }, { type: 'confirmSpine' }))).toBe(true);
   });
 });
 
@@ -61,14 +59,14 @@ describe('manual checks', () => {
       const before = run({ type: 'cover', read: coverFile }, ...allChecks);
       const after = bookReducer(before, { type: 'cover', read });
       expect(after.checked).toEqual(['order']);
-      expect(after.cleared).toBe('file');
+      expect(after.cleared?.reason).toBe('file');
     }
   });
 
   it('about the interior go when the interior file changes', () => {
     const after = run(...allChecks, toggle('noBleed'), { type: 'interior', read: null });
     expect(after.checked).toEqual(['guides', 'spineText']);
-    expect(after.cleared).toBe('file');
+    expect(after.cleared?.reason).toBe('file');
   });
 
   it.each([{ binding: 'case' as const }, { width: '182' }, { height: '257' }])(
@@ -76,7 +74,7 @@ describe('manual checks', () => {
     (change) => {
       const after = run(...allChecks, edit(change));
       expect(after.checked).toEqual([]);
-      expect(after.cleared).toBe('book');
+      expect(after.cleared?.reason).toBe('book');
     },
   );
 
@@ -95,11 +93,28 @@ describe('manual checks', () => {
     const asked = [edit({ binding: 'case' }), toggle('bindery'), toggle('order')];
     expect(run(...asked, edit({ pages: '204' })).checked).toEqual(['order']);
     expect(run(...asked, edit({ sheetMm: '0.12' })).checked).toEqual(['order']);
+    expect(run(...asked, edit({ allowance: '3' })).checked).toEqual(['order']);
   });
 
   it('say nothing was cleared when nothing was checked, and drop the notice on the next check', () => {
     expect(run({ type: 'cover', read: coverFile }).cleared).toBeNull();
     expect(run(toggle('safe'), edit({ width: '100' }), toggle('safe')).cleared).toBeNull();
+  });
+
+  it('tell a second removal apart from the first', () => {
+    const first = run(toggle('order'), toggle('guides'), { type: 'cover', read: coverFile });
+    const second = bookReducer(first, { type: 'interior', read: null });
+    expect(second.cleared).not.toEqual(first.cleared);
+  });
+
+  it('forget that a stale spine was confirmed when the book changes again', () => {
+    const confirmed = [
+      edit({ printerSpine: '13.4' }),
+      edit({ pages: '204' }),
+      toggle('spineAgain'),
+    ];
+    expect(run(...confirmed).checked).toEqual(['spineAgain']);
+    expect(run(...confirmed, edit({ pages: '208' })).checked).toEqual([]);
   });
 
   it('go when a link replaces the book', () => {

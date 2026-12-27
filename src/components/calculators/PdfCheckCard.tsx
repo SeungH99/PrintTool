@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { trackEvent } from '@/lib/analytics';
-import type { ReadFile } from '@/lib/checklist/state';
+import type { ReadFile } from '@/lib/pdf/read-file';
 import { MAX_PDF_BYTES } from '@/lib/utils/limits';
 import { Dropzone, type DropzoneLabels } from './Dropzone';
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useId, useRef, useState, type Dispatch } from 'react';
+import { useCallback, useId, useMemo, useState, type Dispatch } from 'react';
 import { flushSync } from 'react-dom';
 import type { Dictionary } from '@/i18n/dictionaries/ko';
 import { Button } from '@/components/ui/Button';
@@ -13,7 +13,7 @@ import {
   type CheckStatus,
 } from '@/lib/checklist/checklist';
 import type { BookAction, BookState } from '@/lib/checklist/state';
-import { ActionMessage, type Message } from './ActionMessage';
+import { ActionMessage, copyWithMessage, type Message } from './ActionMessage';
 import { ChecklistSheet } from './ChecklistSheet';
 
 type Labels = Dictionary['calc']['spine'];
@@ -33,14 +33,9 @@ function AutoRow({
   item: AutoItem;
   dispatch: Dispatch<BookAction>;
 }) {
-  const row = useRef<HTMLLIElement>(null);
-  const { status, label, detail, action } = item;
+  const { status, label, detail, action, isAnswered } = item;
   return (
-    <li
-      ref={row}
-      tabIndex={-1}
-      className="border-b border-hairline py-3 text-[13px] leading-relaxed text-body outline-none focus-visible:ring-2 focus-visible:ring-link"
-    >
+    <li className="border-b border-hairline py-3 text-[13px] leading-relaxed text-body">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <span className="text-sm font-medium text-ink">{label}</span>
         <span className={`font-medium ${STATUS_CLASS[status]}`}>{t.status[status]}</span>
@@ -51,14 +46,9 @@ function AutoRow({
           type="button"
           variant="secondary"
           className="mt-2"
-          onClick={() => {
-            dispatch(
-              action === 'noBleed' ? { type: 'toggle', id: action } : { type: 'confirmSpine' },
-            );
-            row.current?.focus({ preventScroll: true }); // the button is about to go away
-          }}
+          onClick={() => dispatch({ type: 'toggle', id: action })}
         >
-          {t[action]}
+          {isAnswered ? t.undo : t[action]}
         </Button>
       )}
     </li>
@@ -83,25 +73,30 @@ export function FinalChecklist({
   const [message, setMessage] = useState<(Message & { book: BookState }) | null>(null);
   const [printDate, setPrintDate] = useState<string | null>(null);
   const endPrint = useCallback(() => setPrintDate(null), []);
-  const list = buildChecklist(book, t);
+  // Measuring a long interior takes a while, so not again for a message or a print.
+  const list = useMemo(() => buildChecklist(book, t), [book, t]);
 
   const today = () => new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date());
 
   function print() {
+    // Some in-app browsers cannot print.
+    if (typeof window.print !== 'function') {
+      setMessage({ text: f.printMissing, book });
+      return;
+    }
     flushSync(() => setPrintDate(today())); // the sheet has to be there when printing starts
-    window.print?.(); // missing in some in-app browsers; the note below names the way out
+    window.print();
     trackEvent('tool_complete', { tool: 'checklist-print' });
   }
 
   async function copy() {
     const text = checklistText(list, t, today());
-    try {
-      await navigator.clipboard.writeText(text);
-      setMessage({ text: f.copied, book });
-      trackEvent('tool_complete', { tool: 'checklist-copy' });
-    } catch {
-      setMessage({ text: t.actions.copyFailed, fallback: text, book });
-    }
+    const result = await copyWithMessage(text, {
+      done: f.copied,
+      failed: t.actions.copyFailed,
+      tool: 'checklist-copy',
+    });
+    setMessage({ ...result, book });
   }
 
   return (
@@ -130,13 +125,15 @@ export function FinalChecklist({
           role="status"
           className={book.cleared ? 'mt-2 text-[13px] leading-relaxed text-[#ab570a]' : 'sr-only'}
         >
-          {book.cleared && f.cleared[book.cleared]}
+          {/* A new element each time, so the same words are announced again. */}
+          {book.cleared && <span key={book.cleared.times}>{f.cleared[book.cleared.reason]}</span>}
         </div>
         {list.manual.map(({ id, label, checked }) => (
           <div key={id} className="border-b border-hairline text-sm leading-relaxed">
             <label className="flex cursor-pointer items-start gap-3 py-3 text-ink">
               <input
                 type="checkbox"
+                autoComplete="off"
                 checked={checked}
                 onChange={() => dispatch({ type: 'toggle', id })}
                 className="mt-1 h-4 w-4 flex-none accent-link"

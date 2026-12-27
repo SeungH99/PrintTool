@@ -3,7 +3,7 @@
 import { useRef } from 'react';
 import type { Dictionary } from '@/i18n/dictionaries/ko';
 import { Button } from '@/components/ui/Button';
-import type { ReadFile } from '@/lib/checklist/state';
+import type { ReadFile } from '@/lib/pdf/read-file';
 import { bookRules, interiorTarget } from '@/lib/cover/calculate';
 import type { BookInputs } from '@/lib/cover/inputs';
 import {

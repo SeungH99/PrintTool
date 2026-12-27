@@ -479,7 +479,8 @@ export const en: Dictionary = {
         spineGiven: '{mm} mm, given by your printer.',
         spineStale:
           'Ask your printer again whether this spine is for the current page count and paper.',
-        confirmSpine: 'Confirmed again',
+        spineAgain: 'Confirmed again',
+        undo: 'Undo',
         fitOk: 'A multiple of {n}.',
         fitShort: '{add} pp short of a multiple of {n}.',
         pagesSame: 'The file and your entry are both {count} pp.',
@@ -496,6 +497,7 @@ export const en: Dictionary = {
         print: 'Print or save as PDF',
         copy: 'Copy checklist',
         copied: 'Checklist copied.',
+        printMissing: 'This browser cannot print. Copy the checklist instead.',
         printNote: 'If no print window opens, copy the checklist instead.',
         scope:
           'PrintReady checked only page counts and sizes. Ticked items were checked by the person who filled this in.',
@@ -1090,10 +1092,6 @@ export const en: Dictionary = {
         {
           q: 'Is a completed checklist an approval to print?',
           a: 'No. This tool compares page counts and sizes only. It does not look at images, colors, fonts or spelling. Have your printer check the files and ask for a proof.',
-        },
-        {
-          q: 'Why should the page count be a multiple of 4?',
-          a: 'A saddle-stitched sheet is folded once and holds 4 pages, so the count must be a multiple of 4. For perfect and case binding it can be 2, 4, 8 or 16 depending on the printer. Ask yours and choose it under “Page multiple”.',
         },
       ],
     },

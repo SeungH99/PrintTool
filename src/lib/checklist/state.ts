@@ -1,12 +1,7 @@
 import type { CoverFile } from '@/lib/cover/judge';
 import { DEFAULT_INPUTS, type BookInputs } from '@/lib/cover/inputs';
 import type { PageSize } from '@/lib/pdf/geometry';
-
-/** What was read from a chosen file. The file itself is not kept. */
-export interface ReadFile<T> {
-  name: string;
-  file: T;
-}
+import type { ReadFile } from '@/lib/pdf/read-file';
 
 /** What only a person can confirm, in the order it is listed. */
 export const MANUAL_IDS = [
@@ -19,8 +14,12 @@ export const MANUAL_IDS = [
   'bindery',
 ] as const;
 export type ManualId = (typeof MANUAL_IDS)[number];
-/** 'noBleed' answers an automatic item: nothing reaches the edge, so no bleed is needed. */
-export type CheckId = ManualId | 'noBleed';
+/**
+ * Answers to an automatic item: nothing reaches the edge, so no bleed is needed; and the
+ * printer confirmed the spine again after the book changed.
+ */
+export type AnswerId = 'noBleed' | 'spineAgain';
+export type CheckId = ManualId | AnswerId;
 
 /** The fields a spine from the printer depends on. */
 type SpineBasis = Pick<BookInputs, 'pages' | 'paper' | 'sheetMm'>;
@@ -30,8 +29,8 @@ export interface BookState {
   cover: ReadFile<CoverFile> | null;
   interior: ReadFile<PageSize[]> | null;
   checked: CheckId[];
-  /** Why checks were just removed, until the next one is made. */
-  cleared: 'file' | 'book' | null;
+  /** Why checks were just removed and how many times in a row, until the next one is made. */
+  cleared: { reason: 'file' | 'book'; times: number } | null;
   /** The book the printer's spine was given for; null when that is unknown. */
   spineBasis: SpineBasis | null;
 }
@@ -41,8 +40,7 @@ export type BookAction =
   | { type: 'link'; inputs: BookInputs }
   | { type: 'cover'; read: BookState['cover'] }
   | { type: 'interior'; read: BookState['interior'] }
-  | { type: 'toggle'; id: CheckId }
-  | { type: 'confirmSpine' };
+  | { type: 'toggle'; id: CheckId };
 
 export const INITIAL_BOOK: BookState = {
   inputs: DEFAULT_INPUTS,
@@ -53,7 +51,7 @@ export const INITIAL_BOOK: BookState = {
   spineBasis: null,
 };
 
-const ALL: readonly CheckId[] = [...MANUAL_IDS, 'noBleed'];
+const ALL: readonly CheckId[] = [...MANUAL_IDS, 'noBleed', 'spineAgain'];
 const ABOUT_COVER: readonly CheckId[] = ['bleed', 'safe', 'preflight', 'guides', 'spineText'];
 const ABOUT_INTERIOR: readonly CheckId[] = ['bleed', 'safe', 'preflight', 'order', 'noBleed'];
 
@@ -63,9 +61,10 @@ const ABOUT_FIELD: Partial<Record<keyof BookInputs, readonly CheckId[]>> = {
   width: ALL,
   height: ALL,
   bleed: ['bleed', 'noBleed'],
-  pages: ['bindery'],
-  paper: ['bindery'],
-  sheetMm: ['bindery'],
+  pages: ['bindery', 'spineAgain'],
+  paper: ['bindery', 'spineAgain'],
+  sheetMm: ['bindery', 'spineAgain'],
+  allowance: ['bindery'],
 };
 
 const basisOf = ({ pages, paper, sheetMm }: BookInputs): SpineBasis => ({ pages, paper, sheetMm });
@@ -83,7 +82,7 @@ export function isSpineCurrent({ inputs, spineBasis }: BookState): boolean {
 function clear(state: BookState, ids: readonly CheckId[], reason: 'file' | 'book'): BookState {
   const checked = state.checked.filter((id) => !ids.includes(id));
   if (checked.length === state.checked.length) return state;
-  return { ...state, checked, cleared: reason };
+  return { ...state, checked, cleared: { reason, times: (state.cleared?.times ?? 0) + 1 } };
 }
 
 export function bookReducer(state: BookState, action: BookAction): BookState {
@@ -110,7 +109,5 @@ export function bookReducer(state: BookState, action: BookAction): BookState {
         : [...state.checked, id];
       return { ...state, checked, cleared: null };
     }
-    case 'confirmSpine':
-      return { ...state, spineBasis: basisOf(state.inputs) };
   }
 }
