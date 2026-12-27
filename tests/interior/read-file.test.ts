@@ -43,6 +43,19 @@ describe('readInteriorFile', () => {
     expect(judgePage(read, target).verdict).toBe('ok');
   });
 
+  it.each([
+    ['repeats the sheet', 0, false],
+    ['marks a part of the sheet', 7, true],
+  ])('trusts a bleed box only when it says something: it %s', async (_name, inset, marked) => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([mm(168), mm(230)]);
+    page.setTrimBox(mm(10), mm(10), mm(148), mm(210));
+    page.setBleedBox(mm(inset), mm(inset), mm(168 - inset * 2), mm(230 - inset * 2));
+    const [read] = await readInteriorFile(await doc.save());
+    expect(read.trim?.bleedMarked).toBe(marked);
+    expect(read.trim?.margins.left).toBeCloseTo(10 - inset);
+  });
+
   it('rejects a file that is not a PDF', async () => {
     await expect(readInteriorFile(new Uint8Array([1, 2, 3]))).rejects.toThrow();
   });

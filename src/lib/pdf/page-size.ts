@@ -1,6 +1,6 @@
 import { PDFName, PDFNumber, type PDFPage } from 'pdf-lib';
 import { MM_TO_PT } from '@/lib/convert/page-geometry';
-import { quarterTurn, type Edges, type PageSize, type SizeMm } from './geometry';
+import { nearSize, quarterTurn, type Edges, type PageSize, type SizeMm } from './geometry';
 
 interface Box {
   x: number;
@@ -48,15 +48,15 @@ export function readPageSize(page: PDFPage): PageSize {
 
   // Many programs write a trim box equal to the sheet even when the sheet includes bleed,
   // so it says nothing about where the cut is. A sheet rounded to whole points counts too.
-  const sheet = size(media);
-  const repeatsSheet =
-    Math.abs(sheet.widthMm - trim.widthMm) < 0.5 && Math.abs(sheet.heightMm - trim.heightMm) < 0.5;
-  if (page.node.TrimBox() === undefined || repeatsSheet) return { page: pageSize, trim: null };
+  if (page.node.TrimBox() === undefined || nearSize(trim, size(media)))
+    return { page: pageSize, trim: null };
 
   // Paper around crop marks is not bleed, so an explicit bleed box sets the limit.
-  const bleedMarked = page.node.BleedBox() !== undefined;
+  // One that repeats the sheet says nothing, just as such a trim box does.
+  const bleedBox = edges(page.getBleedBox());
+  const bleedMarked = page.node.BleedBox() !== undefined && !nearSize(size(bleedBox), size(media));
   const toSheet = between(trimBox, media);
-  const toBleed = bleedMarked ? between(trimBox, edges(page.getBleedBox())) : toSheet;
+  const toBleed = bleedMarked ? between(trimBox, bleedBox) : toSheet;
   let margins = eachSide((side) => toMm(Math.min(toSheet[side], toBleed[side])));
   for (let i = 0; i < turns; i++) margins = quarterTurn(margins);
   return { page: pageSize, trim: { ...trim, margins, bleedMarked } };

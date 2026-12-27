@@ -3,9 +3,35 @@
 import { useRef } from 'react';
 import type { Dictionary } from '@/i18n/dictionaries/ko';
 import { Button } from '@/components/ui/Button';
-import { bookRules, fitPages } from '@/lib/cover/calculate';
+import { bookRules, fitPages, type PageFit } from '@/lib/cover/calculate';
 import type { BookInputs } from '@/lib/cover/inputs';
 import { round } from './number';
+
+type Labels = Dictionary['calc']['spine'];
+
+const fill = (text: string, { multiple, add, cut, reduced, total }: PageFit) =>
+  text
+    .replace('{n}', String(multiple))
+    .replace('{add}', String(add))
+    .replace('{cut}', String(cut))
+    .replace('{reduced}', String(reduced))
+    .replace('{total}', String(total));
+
+function Shortfall({ t, inputs, fit }: { t: Labels; inputs: BookInputs; fit: PageFit }) {
+  const labels = t.fit;
+  return (
+    <p className="m-0 mb-3 mt-1 text-[13px] leading-relaxed text-body">
+      {[
+        fill(labels.reason, fit),
+        fit.reduced > 0 && fill(labels.cut, fit),
+        fit.spineMm !== null && fill(labels.spine, fit).replace('{mm}', round(fit.spineMm)),
+        bookRules(inputs).usesPrinterSpine && labels.askAgain,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    </p>
+  );
+}
 
 /** Says whether the pages fit the printer's multiple and what blank pages do to the spine. */
 export function PageFitNote({
@@ -13,46 +39,30 @@ export function PageFitNote({
   inputs,
   onApply,
 }: {
-  t: Dictionary['calc']['spine'];
+  t: Labels;
   inputs: BookInputs;
   onApply: (total: number) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const fit = fitPages(inputs);
-  const labels = t.fit;
-  const fill = (text: string) =>
-    text
-      .replace('{n}', String(fit?.multiple))
-      .replace('{add}', String(fit?.add))
-      .replace('{cut}', String(fit?.cut))
-      .replace('{reduced}', String(fit?.reduced))
-      .replace('{total}', String(fit?.total));
-
-  const lines: string[] = [];
-  if (fit && fit.add > 0) {
-    lines.push(fill(labels.reason));
-    if (fit.reduced > 0) lines.push(fill(labels.cut));
-    if (fit.spineMm !== null) {
-      lines.push(fill(labels.spine).replace('{mm}', round(fit.spineMm)));
-    } else if (bookRules(inputs).usesPrinterSpine) {
-      lines.push(labels.askAgain);
-    }
-  }
-
   return (
     <div
       ref={box}
       role="status"
       tabIndex={-1}
-      className={fit ? 'mb-4 border-t border-hairline pt-4 outline-none' : 'sr-only'}
+      className={
+        fit
+          ? 'mb-4 border-t border-hairline pt-4 outline-none focus-visible:ring-2 focus-visible:ring-link'
+          : 'sr-only'
+      }
     >
       {fit?.add === 0 && (
-        <p className="m-0 text-[13px] leading-relaxed text-body">{fill(labels.ok)}</p>
+        <p className="m-0 text-[13px] leading-relaxed text-body">{fill(t.fit.ok, fit)}</p>
       )}
-      {fit && fit.add > 0 && (
+      {fit !== null && fit.add > 0 && (
         <div className="rounded-md border border-[#f6dca8] bg-warning-soft px-4 py-3.5">
-          <div className="text-sm font-semibold text-ink">{fill(labels.title)}</div>
-          <p className="m-0 mb-3 mt-1 text-[13px] leading-relaxed text-body">{lines.join(' ')}</p>
+          <div className="text-sm font-semibold text-ink">{fill(t.fit.title, fit)}</div>
+          <Shortfall t={t} inputs={inputs} fit={fit} />
           <Button
             type="button"
             variant="secondary"
@@ -61,7 +71,7 @@ export function PageFitNote({
               box.current?.focus({ preventScroll: true }); // the button is about to go away
             }}
           >
-            {fill(labels.apply)}
+            {fill(t.fit.apply, fit)}
           </Button>
         </div>
       )}

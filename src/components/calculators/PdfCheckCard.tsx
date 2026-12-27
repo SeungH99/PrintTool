@@ -106,7 +106,8 @@ export function PdfCheckCard<T>({
           </button>
         </div>
       )}
-      <div role="status">
+      {/* Not atomic: an edited input should announce what changed, not the whole result. */}
+      <div role="status" aria-atomic={false}>
         {state.phase === 'error' && (
           <span className="sr-only">
             {labels.errTitle}. {labels.errDesc}

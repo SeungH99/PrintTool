@@ -1,4 +1,5 @@
 import { calculateCover, type CoverInput, type CoverResult } from '@/lib/calculations';
+import { near, nearSize, SIDE_TOLERANCE_MM, TOLERANCE_MM } from '@/lib/pdf/geometry';
 
 /** Sizes read from the first page of a cover PDF, as it is displayed. */
 export interface CoverFile {
@@ -23,12 +24,6 @@ export interface CoverJudgement {
   /** The space around the trim is wider than the bleed and may hold only crop marks. */
   bleedAssumed: boolean;
 }
-
-/** Allowed difference of a full width or height, so half of it per side for the bleed. */
-export const TOLERANCE_MM = 0.5;
-export const near = (a: number, b: number) => Math.abs(a - b) <= TOLERANCE_MM + 1e-6;
-export const nearSize = (a: CoverResult, b: CoverResult) =>
-  near(a.widthMm, b.widthMm) && near(a.heightMm, b.heightMm);
 
 function judgeAs(
   { basis, file, need }: Pick<CoverJudgement, 'basis' | 'file' | 'need'>,
@@ -63,7 +58,7 @@ export function judgeCover({ page, trim }: CoverFile, input: CoverInput): CoverJ
     near(extraW, extraH) &&
     Math.min(extraW, extraH) >= -TOLERANCE_MM &&
     Math.max(extraW, extraH) / 2 < input.bleedMm;
-  const enoughBleed = !trim || bleedMm >= input.bleedMm - TOLERANCE_MM / 2 - 1e-6;
+  const enoughBleed = !trim || bleedMm >= input.bleedMm - SIDE_TOLERANCE_MM;
 
   return {
     ...compared,

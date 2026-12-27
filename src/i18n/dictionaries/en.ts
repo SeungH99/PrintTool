@@ -351,25 +351,30 @@ export const en: Dictionary = {
         allOkNote:
           'This cannot tell whether your artwork reaches the bleed edge. Check that yourself.',
         noBleedOnly: 'The book size matches, with no bleed',
+        someNoBleed: 'Some pages have no bleed',
         problems: 'Pages to check: {n}',
         coverLikely:
           'Only the first or last page has another size. Check whether the cover is in this file.',
         pages: 'p. {pages}',
         morePages: 'and {n} more',
-        moreGroups: 'Groups of other sizes not shown: {n}.',
+        moreGroups: 'Groups not shown: {n}.',
         verdicts: {
           size: 'Different size',
           swapped: 'Width and height swapped',
           spread: 'Two pages in one',
           bleed: 'Not enough bleed',
+          excess: 'More space than the bleed',
           noBleed: 'No bleed',
           ok: 'Matches',
         },
         notes: {
           size: 'The book is {need} mm. Check that there are no crop marks around the page and that it was exported at 100% scale.',
-          swapped: 'Rotate the page by 90 degrees and save it again.',
+          swapped:
+            'If the book is wider than it is tall, swap the book width and height above. Otherwise rotate the page by 90 degrees and save it again.',
           spread: 'Export single pages instead of spreads.',
           bleed: 'You need {need} mm on each side and the page has {have} mm.',
+          excess:
+            'There are {have} mm outside the trim. Check that your printer asks for {need} mm of bleed, and that the file has no crop marks.',
           noBleed: 'If any image or background reaches the edge, add bleed and export again.',
         },
       },

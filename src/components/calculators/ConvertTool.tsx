@@ -185,14 +185,12 @@ export function ConvertTool({ dict, locale, eyebrow, title, desc }: CalculatorPr
         ]);
         out = await resizePdf(bytes, { pageSize: target, orientation });
         pages = (await PDFDocument.load(bytes)).getPageCount();
-      } else if (isWebp(file)) {
-        const { imageToPdf } = await import('@/lib/convert/imageToPdf');
-        out = await imageToPdf(await webpToPng(file), 'image/png', { pageSize, orientation });
-        pages = 1;
       } else {
-        const bytes = new Uint8Array(await file.arrayBuffer());
         const { imageToPdf } = await import('@/lib/convert/imageToPdf');
-        out = await imageToPdf(bytes, file.type, { pageSize, orientation });
+        const [bytes, type] = isWebp(file)
+          ? [await webpToPng(file), 'image/png']
+          : [new Uint8Array(await file.arrayBuffer()), file.type];
+        out = await imageToPdf(bytes, type, { pageSize, orientation });
         pages = 1;
       }
 

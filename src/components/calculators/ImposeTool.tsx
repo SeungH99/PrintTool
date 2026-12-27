@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { imposeLayout } from '@/lib/impose/layout';
 import { MM_TO_PT } from '@/lib/convert/page-geometry';
 import type { CalculatorProps } from './types';
@@ -15,7 +15,7 @@ import { round, toNum } from './number';
 import { trackEvent } from '@/lib/analytics';
 import { MAX_PDF_BYTES } from '@/lib/utils/limits';
 
-type Phase = 'empty' | 'selected' | 'imposing' | 'done' | 'error';
+type Phase = 'empty' | 'reading' | 'selected' | 'imposing' | 'done' | 'error';
 
 interface ImposeResultView {
   url: string;
@@ -55,6 +55,8 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
   const [result, setResult] = useState<ImposeResultView | null>(null);
   const isCustom = sheet === 'custom';
 
+  const latest = useRef(0);
+
   useEffect(() => {
     if (!result) return;
     return () => URL.revokeObjectURL(result.url);
@@ -70,6 +72,8 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
   }
 
   async function selectFile(f: File) {
+    const id = ++latest.current;
+    setPhase('reading');
     setFile(f);
     setResult(null);
     setPieceMm(null);
@@ -80,9 +84,9 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
       if (doc.getPageCount() === 0) throw new Error('PDF has no pages');
       const { width, height } = doc.getPage(0).getSize();
       setPieceMm({ w: width / MM_TO_PT, h: height / MM_TO_PT });
-      setPhase('selected');
+      if (id === latest.current) setPhase('selected');
     } catch {
-      setPhase('error');
+      if (id === latest.current) setPhase('error');
     }
   }
 
@@ -160,6 +164,11 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
 
       <section className="mx-auto grid max-w-page gap-8 px-6 pb-16 pt-8 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-5">
+          {phase === 'reading' && (
+            <p role="status" className="m-0 text-sm text-body">
+              {dict.calc.spine.check.reading}
+            </p>
+          )}
           {(phase === 'empty' || phase === 'error') && (
             <Dropzone
               accept="application/pdf,.pdf"

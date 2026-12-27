@@ -27,6 +27,13 @@ describe('judgePage', () => {
     ['1.5 mm of bleed on three sides', page(149.5, 213), 'bleed'],
     ['two pages side by side', page(296, 210), 'spread'],
     ['two pages side by side with bleed', page(302, 216), 'spread'],
+    // An A4 sheet is 1 mm wider than two A5 pages.
+    ['two A5 pages on an A4 sheet', page(297, 210), 'spread'],
+    ['two A5 pages on an A4 sheet with bleed', page(303, 216), 'spread'],
+    ['trim box of an A4 sheet', trimmed(297, 210, [3, 3, 3, 3]), 'spread'],
+    ['5 mm of bleed on four sides', page(158, 220), 'excess'],
+    ['5 mm of bleed on three sides', page(153, 220), 'excess'],
+    ['a border too wide for bleed', page(178, 240), 'size'],
     ['page turned sideways', page(210, 148), 'swapped'],
     ['page turned sideways with bleed', page(216, 154), 'swapped'],
     ['page turned sideways with bleed on three sides', page(216, 151), 'swapped'],
@@ -42,6 +49,13 @@ describe('judgePage', () => {
     ['trim box of another size', trimmed(150, 210, [3, 3, 3, 3]), 'size'],
   ])('%s', (_name, size, verdict) => {
     expect(judgePage(size, target).verdict).toBe(verdict);
+  });
+
+  it('calls bleed nobody asked for excess and says how much there is', () => {
+    expect(judgePage(page(154, 216), { ...target, bleedMm: 0 })).toMatchObject({
+      verdict: 'excess',
+      bleedMm: 3,
+    });
   });
 
   it('accepts a page without bleed when none is needed', () => {

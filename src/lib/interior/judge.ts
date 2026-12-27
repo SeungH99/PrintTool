@@ -1,5 +1,12 @@
-import { near, nearSize, TOLERANCE_MM } from '@/lib/cover/judge';
-import { quarterTurn, type PageSize, type SizeMm } from '@/lib/pdf/geometry';
+import {
+  near,
+  nearSize,
+  quarterTurn,
+  SIDE_TOLERANCE_MM,
+  TOLERANCE_MM,
+  type PageSize,
+  type SizeMm,
+} from '@/lib/pdf/geometry';
 
 /** What one interior page should measure. */
 export interface InteriorTarget {
@@ -9,26 +16,32 @@ export interface InteriorTarget {
 }
 
 /** Listed first to last in the result. */
-const ORDER = ['size', 'swapped', 'spread', 'bleed', 'noBleed', 'ok'] as const;
+const ORDER = ['size', 'swapped', 'spread', 'bleed', 'excess', 'noBleed', 'ok'] as const;
 export type PageVerdict = (typeof ORDER)[number];
 
 interface PageJudgement {
   verdict: PageVerdict;
   /** The trim when the file marks one, otherwise the whole page. */
   size: SizeMm;
-  /** Bleed the page has. Meaningful only for the 'bleed' verdict. */
+  /** Bleed the page has. Meaningful only for the 'bleed' and 'excess' verdicts. */
   bleedMm: number;
   /** The space around the trim is wider than the bleed and may hold only crop marks. */
   bleedAssumed: boolean;
 }
 
-type Fit = Omit<PageJudgement, 'verdict'> & { verdict: 'ok' | 'noBleed' | 'bleed' };
+type Fit = Omit<PageJudgement, 'verdict'> & { verdict: 'ok' | 'noBleed' | 'bleed' | 'excess' };
 
-const SIDE_TOLERANCE_MM = TOLERANCE_MM / 2 + 1e-6;
+/** An even border wider than this is taken for another page size, not for bleed. */
+const MAX_BLEED_MM = 10;
 
 /** Checks a marked trim. The bound side of a book needs no bleed, so one of left/right may lack it. */
-function fitTrim(trim: NonNullable<PageSize['trim']>, target: InteriorTarget): Fit | null {
-  if (!nearSize(trim, { widthMm: target.trimWmm, heightMm: target.trimHmm })) return null;
+function fitTrim(
+  trim: NonNullable<PageSize['trim']>,
+  target: InteriorTarget,
+  widthTolerance: number,
+): Fit | null {
+  if (!near(trim.widthMm, target.trimWmm, widthTolerance)) return null;
+  if (!near(trim.heightMm, target.trimHmm)) return null;
   const { left, right, top, bottom } = trim.margins;
   const bleedMm = Math.max(0, Math.min(top, bottom, Math.max(left, right)));
   const none = Math.max(left, right, top, bottom) <= SIDE_TOLERANCE_MM;
@@ -42,11 +55,16 @@ function fitTrim(trim: NonNullable<PageSize['trim']>, target: InteriorTarget): F
 }
 
 /** Checks a whole page against the book size plus bleed on four sides, or on all but the bound one. */
-function fitPage(page: SizeMm, { trimWmm, trimHmm, bleedMm }: InteriorTarget): Fit | null {
+function fitPage(
+  page: SizeMm,
+  { trimWmm, trimHmm, bleedMm }: InteriorTarget,
+  widthTolerance: number,
+): Fit | null {
   const extraW = page.widthMm - trimWmm;
   const extraH = page.heightMm - trimHmm;
   const has = (side: number) =>
-    near(extraH, side * 2) && (near(extraW, side * 2) || near(extraW, side));
+    near(extraH, side * 2) &&
+    (near(extraW, side * 2, widthTolerance) || near(extraW, side, widthTolerance));
   const fit = (verdict: Fit['verdict'], have: number): Fit => ({
     verdict,
     size: page,
@@ -56,13 +74,21 @@ function fitPage(page: SizeMm, { trimWmm, trimHmm, bleedMm }: InteriorTarget): F
   if (has(bleedMm)) return fit('ok', bleedMm);
   if (has(0)) return fit('noBleed', 0);
   const have = extraH / 2;
-  return have > 0 && have < bleedMm && has(have) ? fit('bleed', have) : null;
+  if (have <= 0 || have > MAX_BLEED_MM || !has(have)) return null;
+  return fit(have < bleedMm ? 'bleed' : 'excess', have);
 }
 
-function fits({ page, trim }: PageSize, target: InteriorTarget): Fit | null {
-  if (!trim) return fitPage(page, target);
+function fits(
+  { page, trim }: PageSize,
+  target: InteriorTarget,
+  widthTolerance = TOLERANCE_MM,
+): Fit | null {
+  if (!trim) return fitPage(page, target, widthTolerance);
   // A trim box can repeat a view cropped to the bleed. Then the page is what counts.
-  return fitTrim(trim, target) ?? (nearSize(trim, page) ? fitPage(page, target) : null);
+  return (
+    fitTrim(trim, target, widthTolerance) ??
+    (nearSize(trim, page) ? fitPage(page, target, widthTolerance) : null)
+  );
 }
 
 const flip = ({ widthMm, heightMm }: SizeMm): SizeMm => ({ widthMm: heightMm, heightMm: widthMm });
@@ -75,7 +101,8 @@ const turn = ({ page, trim }: PageSize): PageSize => ({
 export function judgePage(size: PageSize, target: InteriorTarget): PageJudgement {
   const single = fits(size, target);
   if (single) return single;
-  const spread = fits(size, { ...target, trimWmm: target.trimWmm * 2 });
+  // Two widths may be off by two tolerances: a pair of A5 pages is 296 mm, an A4 sheet 297 mm.
+  const spread = fits(size, { ...target, trimWmm: target.trimWmm * 2 }, TOLERANCE_MM * 2);
   if (spread) return { ...spread, verdict: 'spread' };
   const swapped = fits(turn(size), target);
   if (swapped) return { ...swapped, size: flip(swapped.size), verdict: 'swapped' };
@@ -107,7 +134,7 @@ export function judgeInterior(sizes: PageSize[], target: InteriorTarget): Interi
         g.verdict === judged.verdict &&
         g.bleedAssumed === judged.bleedAssumed &&
         nearSize(g.size, judged.size) &&
-        (judged.verdict !== 'bleed' || near(g.bleedMm, judged.bleedMm)),
+        (!['bleed', 'excess'].includes(judged.verdict) || near(g.bleedMm, judged.bleedMm)),
     );
     if (group) group.pages.push(i + 1);
     else groups.push({ ...judged, pages: [i + 1] });

@@ -3,6 +3,8 @@
 import { useRef } from 'react';
 import type { Dictionary } from '@/i18n/dictionaries/ko';
 import { Button } from '@/components/ui/Button';
+import { bookRules, interiorTarget } from '@/lib/cover/calculate';
+import type { BookInputs } from '@/lib/cover/inputs';
 import {
   judgeInterior,
   pageRanges,
@@ -60,18 +62,22 @@ function PageCheck({
   const i = t.interior;
   const { groups, problems, coverLikely } = judgement;
   const isAllOk = groups.every((g) => g.verdict === 'ok');
-  const title =
-    problems > 0 ? i.problems.replace('{n}', String(problems)) : isAllOk ? i.allOk : i.noBleedOnly;
+  let title = i.someNoBleed;
+  if (problems > 0) title = i.problems.replace('{n}', String(problems));
+  else if (isAllOk) title = i.allOk;
+  else if (groups.length === 1) title = i.noBleedOnly;
   return (
     <>
       <VerdictBox isGood={problems === 0} title={title}>
         {coverLikely ? i.coverLikely : isAllOk && i.allOkNote}
       </VerdictBox>
-      <ul className="m-0 mt-1 list-none p-0">
-        {groups.slice(0, MAX_GROUPS).map((group) => (
-          <Group key={group.pages[0]} t={t} group={group} target={target} />
-        ))}
-      </ul>
+      {!(isAllOk && groups.length === 1) && (
+        <ul className="m-0 mt-1 list-none p-0">
+          {groups.slice(0, MAX_GROUPS).map((group) => (
+            <Group key={group.pages[0]} t={t} group={group} target={target} />
+          ))}
+        </ul>
+      )}
       {groups.length > MAX_GROUPS && (
         <p className="m-0 mt-3 text-[13px] text-body">
           {i.moreGroups.replace('{n}', String(groups.length - MAX_GROUPS))}
@@ -84,63 +90,78 @@ function PageCheck({
   );
 }
 
+function PageCount({
+  t,
+  count,
+  hasSpreads,
+  inputs,
+  onApply,
+}: {
+  t: Labels;
+  count: number;
+  /** Null while the size fields leave the pages unjudged. */
+  hasSpreads: boolean | null;
+  inputs: BookInputs;
+  onApply: (count: number) => void;
+}) {
+  const i = t.interior;
+  const box = useRef<HTMLDivElement>(null);
+  const typed = toNum(inputs.pages);
+  const canApply = hasSpreads === false && typed !== count;
+
+  const notes: string[] = [];
+  if (hasSpreads) notes.push(i.countSpreads);
+  else if (typed === count) notes.push(i.countSame);
+  else if (canApply) {
+    notes.push(typed > 0 ? i.countDiffers.replace('{pages}', inputs.pages) : i.countEmpty);
+    // The printer's spine does not follow the page count.
+    if (bookRules(inputs).usesPrinterSpine) notes.push(t.fit.askAgain);
+  }
+
+  return (
+    <div
+      ref={box}
+      role="group"
+      aria-label={i.countLabel}
+      tabIndex={-1}
+      className="mb-4 outline-none focus-visible:ring-2 focus-visible:ring-link"
+    >
+      <div className="text-[13px] text-mute">{i.countLabel}</div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="text-2xl font-semibold tabular-nums text-ink">
+          {count}
+          {t.pagesUnit}
+        </span>
+        {canApply && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              onApply(count);
+              box.current?.focus({ preventScroll: true }); // the button is about to go away
+            }}
+          >
+            {i.apply}
+          </Button>
+        )}
+      </div>
+      <p className="m-0 mt-1 text-[13px] leading-relaxed text-body">{notes.join(' ')}</p>
+    </div>
+  );
+}
+
 /** Counts the pages of the interior PDF and compares each with the book size. */
 export function InteriorCheck({
   t,
-  target,
-  pages,
-  asksPrinterAgain,
+  inputs,
   onApplyPages,
 }: {
   t: Labels;
-  target: InteriorTarget | null;
-  /** The page count as typed. */
-  pages: string;
-  /** The spine in use came from the printer, so a new page count does not change it. */
-  asksPrinterAgain: boolean;
+  inputs: BookInputs;
   onApplyPages: (count: number) => void;
 }) {
   const i = t.interior;
-  const countBox = useRef<HTMLDivElement>(null);
-
-  function pageCount(count: number, hasSpreads: boolean) {
-    const isSame = toNum(pages) === count;
-    const note = hasSpreads
-      ? i.countSpreads
-      : isSame
-        ? i.countSame
-        : toNum(pages) > 0
-          ? i.countDiffers.replace('{pages}', pages)
-          : i.countEmpty;
-    return (
-      <div ref={countBox} tabIndex={-1} className="mb-4 outline-none">
-        <div className="text-[13px] text-mute">{i.countLabel}</div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="text-2xl font-semibold tabular-nums text-ink">
-            {count}
-            {t.pagesUnit}
-          </span>
-          {!hasSpreads && !isSame && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                onApplyPages(count);
-                countBox.current?.focus({ preventScroll: true }); // the button is about to go away
-              }}
-            >
-              {i.apply}
-            </Button>
-          )}
-        </div>
-        <p className="m-0 mt-1 text-[13px] leading-relaxed text-body">
-          {note}
-          {asksPrinterAgain && !hasSpreads && !isSame && ` ${t.fit.askAgain}`}
-        </p>
-      </div>
-    );
-  }
-
+  const target = interiorTarget(inputs);
   return (
     <PdfCheckCard
       labels={{ ...t.check, title: i.title, desc: i.desc, dropTitle: i.dropTitle }}
@@ -151,7 +172,13 @@ export function InteriorCheck({
         const judgement = target && judgeInterior(file, target);
         return (
           <>
-            {pageCount(file.length, judgement?.hasSpreads ?? false)}
+            <PageCount
+              t={t}
+              count={file.length}
+              hasSpreads={judgement && judgement.hasSpreads}
+              inputs={inputs}
+              onApply={onApplyPages}
+            />
             {judgement ? (
               <PageCheck t={t} judgement={judgement} target={target} />
             ) : (

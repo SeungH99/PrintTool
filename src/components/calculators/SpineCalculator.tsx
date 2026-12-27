@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { PAPER_SOURCE, PAPER_STOCKS } from '@/lib/calculations';
-import { bookRules, calculateBook, interiorTarget } from '@/lib/cover/calculate';
+import { bookRules, calculateBook } from '@/lib/cover/calculate';
 import {
   asBinding,
   BOOK_SIZES,
@@ -294,9 +294,7 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
           {results}
           <InteriorCheck
             t={t}
-            target={interiorTarget(inputs)}
-            pages={pages}
-            asksPrinterAgain={usesPrinterSpine}
+            inputs={inputs}
             onApplyPages={(count) => patch({ pages: String(count) })}
           />
           {hasCover && <CoverCheck t={t.check} input={cover?.input ?? null} />}

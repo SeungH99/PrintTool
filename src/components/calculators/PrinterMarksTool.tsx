@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { computeMarks, type MarksGeometry } from '@/lib/marks/geometry';
 import { renderFirstPage } from '@/lib/preflight/thumbnail';
 import { MM_TO_PT } from '@/lib/convert/page-geometry';
@@ -14,7 +14,7 @@ import { round, toNum } from './number';
 import { trackEvent } from '@/lib/analytics';
 import { MAX_PDF_BYTES } from '@/lib/utils/limits';
 
-type Phase = 'empty' | 'selected' | 'applying' | 'done' | 'error';
+type Phase = 'empty' | 'reading' | 'selected' | 'applying' | 'done' | 'error';
 
 interface ResultView {
   url: string;
@@ -116,12 +116,16 @@ export function PrinterMarksTool({ dict, locale, eyebrow, title, desc }: Calcula
   const [weight, setWeight] = useState('0.25');
   const [result, setResult] = useState<ResultView | null>(null);
 
+  const latest = useRef(0);
+
   useEffect(() => {
     if (!result) return;
     return () => URL.revokeObjectURL(result.url);
   }, [result]);
 
   async function selectFile(f: File) {
+    const id = ++latest.current;
+    setPhase('reading');
     setFile(f);
     setResult(null);
     setTrimMm(null);
@@ -139,9 +143,9 @@ export function PrinterMarksTool({ dict, locale, eyebrow, title, desc }: Calcula
       } catch {
         setThumb(null);
       }
-      setPhase('selected');
+      if (id === latest.current) setPhase('selected');
     } catch {
-      setPhase('error');
+      if (id === latest.current) setPhase('error');
     }
   }
 
@@ -199,6 +203,11 @@ export function PrinterMarksTool({ dict, locale, eyebrow, title, desc }: Calcula
 
       <section className="mx-auto grid max-w-page gap-8 px-6 pb-16 pt-8 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-5">
+          {phase === 'reading' && (
+            <p role="status" className="m-0 text-sm text-body">
+              {dict.calc.spine.check.reading}
+            </p>
+          )}
           {(phase === 'empty' || phase === 'error') && (
             <Dropzone
               accept="application/pdf,.pdf"

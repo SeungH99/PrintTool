@@ -259,6 +259,45 @@ describe('interior check', () => {
     expect(screen.queryByRole('button', { name: i.apply })).not.toBeInTheDocument();
   });
 
+  it('does not halve the book for A5 pages paired on A4 sheets', async () => {
+    setup();
+    await check(await pdf(297, 210, 'body.pdf', 100));
+    expect(await screen.findByText(i.countSpreads)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: i.apply })).not.toBeInTheDocument();
+  });
+
+  it('offers no page count until the pages can be judged', async () => {
+    setup();
+    set(t.bleed, '');
+    await check(await pdf(296, 210, 'body.pdf', 100));
+    expect(await screen.findByText('100쪽')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: i.apply })).not.toBeInTheDocument();
+  });
+
+  it('says that only some pages lack bleed', async () => {
+    setup();
+    const doc = await PDFDocument.create();
+    for (const [w, h] of [
+      [154, 216],
+      [154, 216],
+      [148, 210],
+      [154, 216],
+    ])
+      doc.addPage([w * MM_TO_PT, h * MM_TO_PT]);
+    const bytes = await doc.save();
+    const file = new File([bytes as BlobPart], 'mixed.pdf');
+    file.arrayBuffer = async () => bytes.slice().buffer as ArrayBuffer;
+    await check(file);
+    expect(await screen.findByText(i.someNoBleed)).toBeInTheDocument();
+  });
+
+  it('ends in one line when every page is right', async () => {
+    setup();
+    await check(await pdf(154, 216, 'body.pdf', 200));
+    await screen.findByText(i.allOk);
+    expect(card(i.title).querySelectorAll('li')).toHaveLength(0);
+  });
+
   it('checks a case-bound interior against the size fields', async () => {
     setup();
     set(t.binding, 'case');
