@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useReducer, useState, type ReactNode } from 'react';
 import { PAPER_SOURCE, PAPER_STOCKS } from '@/lib/calculations';
+import { bookReducer, INITIAL_BOOK } from '@/lib/checklist/state';
 import { bookRules, calculateBook } from '@/lib/cover/calculate';
 import {
   asBinding,
   BOOK_SIZES,
-  DEFAULT_INPUTS,
   PAGE_MULTIPLES,
   paperFields,
   sizeFields,
@@ -22,6 +22,7 @@ import { CalculatorShell } from './CalculatorShell';
 import { CoverActions } from './CoverActions';
 import { CoverCheck } from './CoverCheck';
 import { CoverSpread } from './CoverSpread';
+import { FinalChecklist } from './FinalChecklist';
 import { InteriorCheck } from './InteriorCheck';
 import { PageFitNote } from './PageFitNote';
 import { PaperCompare } from './PaperCompare';
@@ -39,18 +40,19 @@ function FieldGroup({ title, children }: { title: string; children: ReactNode })
 
 export function SpineCalculator({ dict, locale, eyebrow, title, desc }: CalculatorProps) {
   const t = dict.calc.spine;
-  const [inputs, setInputs] = useState(DEFAULT_INPUTS);
+  const [state, dispatch] = useReducer(bookReducer, INITIAL_BOOK);
+  const { inputs } = state;
   const [fromLink, setFromLink] = useState(false);
   const { binding, pages, paper, sheetMm, allowance, size, width, height } = inputs;
   const { printerSpine, flap, bleed, multiple } = inputs;
-  const patch = (change: Partial<BookInputs>) => setInputs((prev) => ({ ...prev, ...change }));
+  const patch = (change: Partial<BookInputs>) => dispatch({ type: 'edit', change });
   const choosePaper = (id: string) => patch({ paper: id, ...paperFields(id) });
 
   useEffect(() => {
     function readLink() {
       const shared = decodeInputs(window.location.hash);
       if (!shared) return;
-      setInputs(shared);
+      dispatch({ type: 'link', inputs: shared });
       setFromLink(true);
       // Drop the values from the address: they go stale on the first edit, and analytics
       // would otherwise report them as part of the page URL.
@@ -295,9 +297,19 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
           <InteriorCheck
             t={t}
             inputs={inputs}
+            value={state.interior}
+            onChange={(read) => dispatch({ type: 'interior', read })}
             onApplyPages={(count) => patch({ pages: String(count) })}
           />
-          {hasCover && <CoverCheck t={t.check} input={cover?.input ?? null} />}
+          {hasCover && (
+            <CoverCheck
+              t={t.check}
+              input={cover?.input ?? null}
+              value={state.cover}
+              onChange={(read) => dispatch({ type: 'cover', read })}
+            />
+          )}
+          <FinalChecklist t={t} locale={locale} book={state} dispatch={dispatch} />
         </div>
       }
       guideTitle={dict.calc.guideTitle}

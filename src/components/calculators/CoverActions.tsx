@@ -8,14 +8,7 @@ import { trackEvent } from '@/lib/analytics';
 import type { BookInputs } from '@/lib/cover/inputs';
 import { buildInquiry, hasBookSize } from '@/lib/cover/inquiry';
 import { encodeInputs } from '@/lib/cover/link';
-
-interface Message {
-  text: string;
-  /** Shown for manual copying when the clipboard is blocked. */
-  fallback?: string;
-  /** The inputs it was about; the message is dropped once they change. */
-  inputs: BookInputs;
-}
+import { ActionMessage, type Message } from './ActionMessage';
 
 function download(bytes: Uint8Array, name: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
@@ -43,7 +36,8 @@ export function CoverActions({
   cover: CoverInput | null;
 }) {
   const a = t.actions;
-  const [message, setMessage] = useState<Message | null>(null);
+  /** Dropped once the inputs it was about change. */
+  const [message, setMessage] = useState<(Message & { inputs: BookInputs }) | null>(null);
   const [making, setMaking] = useState(false);
   const isCase = inputs.binding === 'case';
   const inquiry = ready ? buildInquiry(inputs, spineMm, t) : null;
@@ -101,19 +95,7 @@ export function CoverActions({
         </Button>
       </div>
 
-      <div role="status" className={shown ? 'text-[13px] text-ink' : 'sr-only'}>
-        {shown?.text}
-      </div>
-      {shown?.fallback && (
-        <textarea
-          readOnly
-          rows={4}
-          value={shown.fallback}
-          aria-label={a.copyFailed}
-          onFocus={(e) => e.target.select()}
-          className="w-full rounded-sm border border-hairline bg-hairline-soft p-3 text-body"
-        />
-      )}
+      <ActionMessage message={shown} />
 
       {!isCase && <p className="m-0">{a.templateNote}</p>}
       {inquiry && !hasBookSize(inputs) && <p className="m-0">{a.inquiryBlankSize}</p>}

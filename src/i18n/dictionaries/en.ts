@@ -114,7 +114,7 @@ export const en: Dictionary = {
     {
       id: 'spine',
       title: 'Book Spine Width',
-      desc: 'Calculate spine width and cover file size from paper and page count.',
+      desc: 'Calculate spine width and cover file size from paper and page count, then compare your finished PDFs.',
       tag: 'Binding',
     },
     {
@@ -447,6 +447,62 @@ export const en: Dictionary = {
         basisTrim: 'Compared by trim size, without bleed.',
         basisPage: 'Compared by page size, with bleed.',
         firstPage: 'Only the first of {pages} pages was checked.',
+      },
+      final: {
+        title: 'Final checklist',
+        desc: 'See what is left before you send the files, and keep a record. Nothing is stored, so reloading the page empties it.',
+        remaining: 'Items left to check: {n}',
+        none: 'Every item is checked',
+        autoTitle: 'Checked automatically',
+        manualTitle: 'Check these yourself',
+        status: { done: 'Checked', todo: 'Needs attention', unchecked: 'Not checked' },
+        auto: {
+          spine: 'Spine',
+          fit: 'Page multiple',
+          pages: 'Interior page count',
+          interior: 'Interior size',
+          cover: 'Cover size',
+        },
+        manual: {
+          bleed: 'Images and backgrounds reach the bleed edge on the cover and interior.',
+          safe: 'Text and logos sit well inside the trim.',
+          preflight: 'Image resolution, color mode and embedded fonts are checked.',
+          order: 'Page order and blank pages are right.',
+          guides: 'Template guides and text are removed from the cover.',
+          spineText: 'The direction and position of the spine text are checked.',
+          bindery: 'The bindery confirmed the spine and the full cover size.',
+        },
+        preflightLink: 'Open the PDF check (new tab)',
+        noFile: 'No file added.',
+        needInputs: 'Fix the values above first.',
+        spineEstimate: 'This is an estimate. Enter the spine your printer gives you.',
+        spineGiven: '{mm} mm, given by your printer.',
+        spineStale:
+          'Ask your printer again whether this spine is for the current page count and paper.',
+        confirmSpine: 'Confirmed again',
+        fitOk: 'A multiple of {n}.',
+        fitShort: '{add} pp short of a multiple of {n}.',
+        pagesSame: 'The file and your entry are both {count} pp.',
+        pagesDiffer: 'The file has {count} pp and you entered {pages} pp.',
+        pagesSpreads: 'Some pages hold two book pages, so the page count is unknown.',
+        noBleed: 'Nothing reaches the edge',
+        noBleedAccepted: 'You confirmed that nothing reaches the edge.',
+        cleared: {
+          file: 'A file changed, so the checks about it were removed. Check them again.',
+          book: 'The book changed, so the checks about it were removed. Check them again.',
+        },
+        interiorFile: 'Interior file',
+        coverFile: 'Cover file',
+        print: 'Print or save as PDF',
+        copy: 'Copy checklist',
+        copied: 'Checklist copied.',
+        printNote: 'If no print window opens, copy the checklist instead.',
+        scope:
+          'PrintReady checked only page counts and sizes. Ticked items were checked by the person who filled this in.',
+        checkedMark: 'Checked',
+        uncheckedMark: 'Not checked',
+        date: 'Date',
+        memo: 'Notes',
       },
       guide: [
         'Perfect-bound spine = interior sheets × sheet thickness + cover and glue',
@@ -1010,7 +1066,7 @@ export const en: Dictionary = {
     },
     spine: {
       intro:
-        'The spine is the edge you see when a book stands on a shelf. This tool finds its width from the interior paper and page count, then adds the covers and bleed to size the cover file.',
+        'The spine is the edge you see when a book stands on a shelf. This tool finds its width from the interior paper and page count, then adds the covers and bleed to size the cover file. Add your finished interior and cover PDFs to compare their page count and size.',
       body: [
         {
           heading: 'Papers of the same weight differ in thickness',
@@ -1020,12 +1076,24 @@ export const en: Dictionary = {
           heading: 'Finish the interior before the cover',
           text: 'A change in page count or paper changes both the spine and the cover width. Enter pages, not sheets: 200 pages are 100 sheets. Once the interior is final, ask your printer for the spine and enter it under “Spine from your printer” to size the cover with that value.',
         },
+        {
+          heading: 'Check the files and the list before you send them',
+          text: 'The interior check measures every page and the cover check measures the first page. Files are read in your browser and never sent to a server. The final checklist shows what was checked automatically next to what you have to look at yourself, and you can print it or copy it as text. If the page count or paper changes after you enter your printer’s spine, it reminds you to ask again.',
+        },
       ],
       faqTitle: 'Frequently asked questions',
       faq: [
         {
           q: 'Can I print with the calculated spine?',
           a: 'Not without checking. The thickness values come from one Korean print shop and vary by mill and binding method. Confirm the spine with the printer you are ordering from before you send the cover file.',
+        },
+        {
+          q: 'Is a completed checklist an approval to print?',
+          a: 'No. This tool compares page counts and sizes only. It does not look at images, colors, fonts or spelling. Have your printer check the files and ask for a proof.',
+        },
+        {
+          q: 'Why should the page count be a multiple of 4?',
+          a: 'A saddle-stitched sheet is folded once and holds 4 pages, so the count must be a multiple of 4. For perfect and case binding it can be 2, 4, 8 or 16 depending on the printer. Ask yours and choose it under “Page multiple”.',
         },
       ],
     },

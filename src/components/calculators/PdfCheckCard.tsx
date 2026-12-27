@@ -2,20 +2,19 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { trackEvent } from '@/lib/analytics';
+import type { ReadFile } from '@/lib/checklist/state';
 import { MAX_PDF_BYTES } from '@/lib/utils/limits';
 import { Dropzone, type DropzoneLabels } from './Dropzone';
 
-type State<T> =
-  | { phase: 'empty' }
-  | { phase: 'error' }
-  | { phase: 'reading'; name: string }
-  | { phase: 'read'; name: string; file: T };
+type State = { phase: 'idle' } | { phase: 'error' } | { phase: 'reading'; name: string };
 
 /** Takes a PDF, reads it in the browser and shows what the host makes of it. */
 export function PdfCheckCard<T>({
   labels,
   tool,
   loadReader,
+  value,
+  onChange,
   children,
 }: {
   labels: DropzoneLabels & { title: string; desc: string; change: string; reading: string };
@@ -23,35 +22,51 @@ export function PdfCheckCard<T>({
   tool: string;
   /** Loads the PDF code on demand, so the page does not carry it. */
   loadReader: () => Promise<(bytes: Uint8Array) => Promise<T>>;
+  /** The file that was read. The host keeps it, as other parts of the page use it too. */
+  value: ReadFile<T> | null;
+  onChange: (value: ReadFile<T> | null) => void;
   children: (file: T) => ReactNode;
 }) {
-  const [state, setState] = useState<State<T>>({ phase: 'empty' });
+  const [state, setState] = useState<State>({ phase: 'idle' });
   const latest = useRef(0);
   const titleId = useId();
 
   async function select(file: File) {
     const id = ++latest.current;
     setState({ phase: 'reading', name: file.name });
-    let next: State<T>;
+    onChange(null);
+    let read: ReadFile<T>;
     try {
       if (file.size > MAX_PDF_BYTES) throw new Error('File too large');
-      const [read, buffer] = await Promise.all([loadReader(), file.arrayBuffer()]);
+      const [parse, buffer] = await Promise.all([loadReader(), file.arrayBuffer()]);
       if (id !== latest.current) return; // dropped before the costly parse
-      next = { phase: 'read', name: file.name, file: await read(new Uint8Array(buffer)) };
+      read = { name: file.name, file: await parse(new Uint8Array(buffer)) };
     } catch {
-      next = { phase: 'error' };
+      if (id === latest.current) setState({ phase: 'error' });
+      return;
     }
     if (id !== latest.current) return; // another file was chosen meanwhile
-    setState(next);
-    if (next.phase === 'read') trackEvent('tool_complete', { tool });
+    setState({ phase: 'idle' });
+    onChange(read);
+    trackEvent('tool_complete', { tool });
   }
+
+  // A file still being read must not reach the host once this card is gone.
+  useEffect(
+    () => () => {
+      latest.current++;
+    },
+    [],
+  );
 
   function reset() {
     latest.current++;
-    setState({ phase: 'empty' });
+    setState({ phase: 'idle' });
+    onChange(null);
   }
 
-  const hasFile = state.phase === 'reading' || state.phase === 'read';
+  const name = state.phase === 'reading' ? state.name : value?.name;
+  const hasFile = name !== undefined;
 
   // The control that was just used leaves the page, which drops keyboard focus on the body.
   const card = useRef<HTMLElement>(null);
@@ -96,7 +111,7 @@ export function PdfCheckCard<T>({
       )}
       {hasFile && (
         <div className="mb-3 flex items-center justify-between gap-3 text-sm">
-          <span className="min-w-0 truncate font-medium text-ink">{state.name}</span>
+          <span className="min-w-0 truncate font-medium text-ink">{name}</span>
           <button
             type="button"
             onClick={reset}
@@ -114,7 +129,7 @@ export function PdfCheckCard<T>({
           </span>
         )}
         {state.phase === 'reading' && <p className="m-0 text-sm text-body">{labels.reading}</p>}
-        {state.phase === 'read' && children(state.file)}
+        {state.phase === 'idle' && value && children(value.file)}
       </div>
     </section>
   );

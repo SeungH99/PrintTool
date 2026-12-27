@@ -2,6 +2,7 @@
 
 import type { CoverInput, CoverResult } from '@/lib/calculations';
 import type { Dictionary } from '@/i18n/dictionaries/ko';
+import type { ReadFile } from '@/lib/checklist/state';
 import { judgeCover, type CoverFile, type CoverJudgement } from '@/lib/cover/judge';
 import { PdfCheckCard, VerdictBox } from './PdfCheckCard';
 import { round } from './number';
@@ -71,12 +72,24 @@ function Verdict({ t, file, input }: { t: Labels; file: CoverFile; input: CoverI
 }
 
 /** Compares a finished cover PDF with the calculated size. The file never leaves the browser. */
-export function CoverCheck({ t, input }: { t: Labels; input: CoverInput | null }) {
+export function CoverCheck({
+  t,
+  input,
+  value,
+  onChange,
+}: {
+  t: Labels;
+  input: CoverInput | null;
+  value: ReadFile<CoverFile> | null;
+  onChange: (value: ReadFile<CoverFile> | null) => void;
+}) {
   return (
     <PdfCheckCard
       labels={t}
       tool="cover-check"
       loadReader={async () => (await import('@/lib/cover/read-file')).readCoverFile}
+      value={value}
+      onChange={onChange}
     >
       {(file) =>
         input ? (

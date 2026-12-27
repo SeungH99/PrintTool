@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import type { Dictionary } from '@/i18n/dictionaries/ko';
 import { Button } from '@/components/ui/Button';
+import type { ReadFile } from '@/lib/checklist/state';
 import { bookRules, interiorTarget } from '@/lib/cover/calculate';
 import type { BookInputs } from '@/lib/cover/inputs';
 import {
@@ -12,6 +13,7 @@ import {
   type InteriorTarget,
   type PageGroup,
 } from '@/lib/interior/judge';
+import { interiorTitle } from '@/lib/interior/title';
 import type { PageSize } from '@/lib/pdf/geometry';
 import { PdfCheckCard, VerdictBox } from './PdfCheckCard';
 import { round, toNum } from './number';
@@ -62,13 +64,9 @@ function PageCheck({
   const i = t.interior;
   const { groups, problems, coverLikely } = judgement;
   const isAllOk = groups.every((g) => g.verdict === 'ok');
-  let title = i.someNoBleed;
-  if (problems > 0) title = i.problems.replace('{n}', String(problems));
-  else if (isAllOk) title = i.allOk;
-  else if (groups.length === 1) title = i.noBleedOnly;
   return (
     <>
-      <VerdictBox isGood={problems === 0} title={title}>
+      <VerdictBox isGood={problems === 0} title={interiorTitle(judgement, i)}>
         {coverLikely ? i.coverLikely : isAllOk && i.allOkNote}
       </VerdictBox>
       {!(isAllOk && groups.length === 1) && (
@@ -154,10 +152,14 @@ function PageCount({
 export function InteriorCheck({
   t,
   inputs,
+  value,
+  onChange,
   onApplyPages,
 }: {
   t: Labels;
   inputs: BookInputs;
+  value: ReadFile<PageSize[]> | null;
+  onChange: (value: ReadFile<PageSize[]> | null) => void;
   onApplyPages: (count: number) => void;
 }) {
   const i = t.interior;
@@ -167,8 +169,10 @@ export function InteriorCheck({
       labels={{ ...t.check, title: i.title, desc: i.desc, dropTitle: i.dropTitle }}
       tool="interior-check"
       loadReader={async () => (await import('@/lib/interior/read-file')).readInteriorFile}
+      value={value}
+      onChange={onChange}
     >
-      {(file: PageSize[]) => {
+      {(file) => {
         const judgement = target && judgeInterior(file, target);
         return (
           <>

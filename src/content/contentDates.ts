@@ -10,7 +10,7 @@ const STATIC_DATES: Record<string, string> = {
   '/contact': '2026-06-30',
   '/terms': '2026-06-30',
   '/privacy': '2026-10-18',
-  '/spine': '2026-12-25',
+  '/spine': '2026-12-27',
 };
 
 /** Returns the published revision date for a locale-independent sitemap path. */
