@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { analyzePdf, type PdfAnalysis } from '@/lib/preflight/analyze';
+import type { PdfAnalysis } from '@/lib/preflight/analyze';
 import { buildPreflightReport, type PreflightStatus } from '@/lib/preflight/report';
 import { renderFirstPage } from '@/lib/preflight/thumbnail';
 import { trackEvent } from '@/lib/analytics';
@@ -29,6 +29,7 @@ export function PdfPreflight({ dict, locale, eyebrow, title, desc }: CalculatorP
       // Guard against multi-hundred-MB files that would exhaust browser memory.
       if (file.size > MAX_PDF_BYTES) throw new Error('File too large');
       const buffer = await file.arrayBuffer();
+      const { analyzePdf } = await import('@/lib/preflight/analyze');
       setAnalysis(await analyzePdf(buffer));
       // Thumbnail is best-effort — a render failure must not fail the report.
       try {

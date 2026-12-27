@@ -8,11 +8,13 @@ export function SelectField({
   value,
   options,
   onChange,
+  helper,
 }: {
   label: string;
   value: string;
   options: SelectOption[];
   onChange: (value: string) => void;
+  helper?: string;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -34,6 +36,7 @@ export function SelectField({
           ▾
         </span>
       </div>
+      {helper && <span className="text-xs leading-snug text-mute">{helper}</span>}
     </div>
   );
 }

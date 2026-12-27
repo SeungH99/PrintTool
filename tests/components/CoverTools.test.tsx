@@ -12,6 +12,8 @@ const props = { dict: ko, locale: 'ko', eyebrow: '제본', title: '책등 계산
 const setup = () => render(<SpineCalculator {...props} />);
 const set = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** A result shown outside the paper table, which repeats many of the numbers. */
+const result = (text: string) => screen.getByText(text, { ignore: 'td' });
 const button = (name: string) => screen.getByRole('button', { name });
 
 async function pdf(wMm: number, hMm: number, name = 'cover.pdf', pages = 1) {
@@ -22,8 +24,11 @@ async function pdf(wMm: number, hMm: number, name = 'cover.pdf', pages = 1) {
   file.arrayBuffer = async () => bytes.slice().buffer as ArrayBuffer;
   return file;
 }
-const upload = (file: File) =>
-  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+const card = (name = t.check.title) => screen.getByRole('region', { name });
+const fileInput = (name?: string) =>
+  card(name).querySelector<HTMLInputElement>('input[type="file"]')!;
+const upload = (file: File, name?: string) =>
+  fireEvent.change(fileInput(name), { target: { files: [file] } });
 
 const writeText = vi.fn();
 beforeEach(() => {
@@ -70,7 +75,10 @@ describe('cover actions', () => {
     set(t.binding, 'case');
     expect(screen.queryByRole('button', { name: t.actions.template })).not.toBeInTheDocument();
     expect(screen.queryByText(t.check.title)).not.toBeInTheDocument();
-    expect(screen.getByText(t.actions.inquiryCaseNote)).toBeInTheDocument();
+    expect(screen.queryByText(t.actions.inquiryBlankSize)).not.toBeInTheDocument();
+    set(t.size, 'custom');
+    set(t.width, '');
+    expect(screen.getByText(t.actions.inquiryBlankSize)).toBeInTheDocument();
     expect(button(t.actions.link)).toBeEnabled();
   });
 
@@ -137,14 +145,13 @@ describe('cover check', () => {
 
   it('keeps the keyboard focus on the check when its controls change', async () => {
     setup();
-    const input = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
     expect(document.body).toHaveFocus();
-    input().focus();
+    fileInput().focus();
     upload(await pdf(313.9, 216));
     await screen.findByText(t.check.match);
     expect(button(t.check.change)).toHaveFocus();
     fireEvent.click(button(t.check.change));
-    expect(input()).toHaveFocus();
+    expect(fileInput()).toHaveFocus();
   });
 
   it('takes a new file dropped on the result', async () => {
@@ -209,5 +216,75 @@ describe('cover check', () => {
     await act(async () => release());
     await waitFor(() => expect(screen.getByText('fast.pdf')).toBeInTheDocument());
     expect(screen.getByText(t.check.match)).toBeInTheDocument();
+  });
+});
+
+describe('interior check', () => {
+  const i = t.interior;
+  const check = async (file: File) => upload(file, i.title);
+
+  it('counts the pages and puts the count in the spine and the cover', async () => {
+    setup();
+    await check(await pdf(154, 216, 'body.pdf', 204));
+    expect(await screen.findByText(i.allOk)).toBeInTheDocument();
+    expect(screen.getByText('204쪽')).toBeInTheDocument();
+    expect(screen.getByText(i.countDiffers.replace('{pages}', '200'))).toBeInTheDocument();
+
+    fireEvent.click(button(i.apply));
+    expect(screen.getByLabelText(t.pages)).toHaveValue('204');
+    expect(result('12.1 mm')).toBeInTheDocument();
+    expect(screen.getByText('314.1 × 216.0 mm')).toBeInTheDocument();
+    expect(screen.getByText(i.countSame)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: i.apply })).not.toBeInTheDocument();
+    expect(card(i.title)).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('compares again when the book size changes', async () => {
+    setup();
+    await check(await pdf(148, 210, 'body.pdf', 200));
+    expect(await screen.findByText(i.noBleedOnly)).toBeInTheDocument();
+    expect(screen.getByText(i.pages.replace('{pages}', '1–200'))).toBeInTheDocument();
+    set(t.size, 'B5');
+    expect(screen.getByText(i.problems.replace('{n}', '200'))).toBeInTheDocument();
+    set(t.bleed, '');
+    expect(card(i.title)).toHaveTextContent(t.check.needInputs);
+    expect(card(i.title)).toHaveTextContent('200쪽');
+  });
+
+  it('does not offer the page count of a file made of spreads', async () => {
+    setup();
+    await check(await pdf(296, 210, 'body.pdf', 100));
+    expect(await screen.findByText(i.countSpreads)).toBeInTheDocument();
+    expect(screen.getByText(i.verdicts.spread)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: i.apply })).not.toBeInTheDocument();
+  });
+
+  it('checks a case-bound interior against the size fields', async () => {
+    setup();
+    set(t.binding, 'case');
+    await check(await pdf(154, 216, 'body.pdf', 200));
+    expect(await screen.findByText(i.allOk)).toBeInTheDocument();
+    set(t.size, 'A4');
+    expect(screen.getByText(i.problems.replace('{n}', '200'))).toBeInTheDocument();
+    expect(result('16.9 mm')).toBeInTheDocument();
+  });
+
+  it('limits how many groups it lists', async () => {
+    setup();
+    const doc = await PDFDocument.create();
+    for (let n = 0; n < 13; n++) doc.addPage([(300 + n * 5) * MM_TO_PT, 100 * MM_TO_PT]);
+    const bytes = await doc.save();
+    const file = new File([bytes as BlobPart], 'mixed.pdf');
+    file.arrayBuffer = async () => bytes.slice().buffer as ArrayBuffer;
+    await check(file);
+    expect(await screen.findByText(i.moreGroups.replace('{n}', '3'))).toBeInTheDocument();
+    expect(card(i.title).querySelectorAll('li')).toHaveLength(10);
+  });
+
+  it('asks to confirm the printer’s spine when the page count differs', async () => {
+    setup();
+    set(t.printerSpine, '13');
+    await check(await pdf(154, 216, 'body.pdf', 204));
+    expect(await screen.findByText(new RegExp(t.fit.askAgain))).toBeInTheDocument();
   });
 });

@@ -2,13 +2,15 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { PAPER_SOURCE, PAPER_STOCKS } from '@/lib/calculations';
-import { bookRules, calculateBook } from '@/lib/cover/calculate';
+import { bookRules, calculateBook, interiorTarget } from '@/lib/cover/calculate';
 import {
   asBinding,
   BOOK_SIZES,
   DEFAULT_INPUTS,
+  PAGE_MULTIPLES,
   paperFields,
   sizeFields,
+  stockName,
   type BookInputs,
 } from '@/lib/cover/inputs';
 import { decodeInputs } from '@/lib/cover/link';
@@ -20,6 +22,9 @@ import { CalculatorShell } from './CalculatorShell';
 import { CoverActions } from './CoverActions';
 import { CoverCheck } from './CoverCheck';
 import { CoverSpread } from './CoverSpread';
+import { InteriorCheck } from './InteriorCheck';
+import { PageFitNote } from './PageFitNote';
+import { PaperCompare } from './PaperCompare';
 import { ResultPanel } from './ResultPanel';
 import { round } from './number';
 
@@ -37,8 +42,9 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
   const [inputs, setInputs] = useState(DEFAULT_INPUTS);
   const [fromLink, setFromLink] = useState(false);
   const { binding, pages, paper, sheetMm, allowance, size, width, height } = inputs;
-  const { printerSpine, flap, bleed } = inputs;
+  const { printerSpine, flap, bleed, multiple } = inputs;
   const patch = (change: Partial<BookInputs>) => setInputs((prev) => ({ ...prev, ...change }));
+  const choosePaper = (id: string) => patch({ paper: id, ...paperFields(id) });
 
   useEffect(() => {
     function readLink() {
@@ -98,16 +104,26 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
         {hasSpine && (
           <>
             <SelectField
+              label={t.multiple}
+              value={multiple}
+              options={PAGE_MULTIPLES.map((n) => ({
+                value: n,
+                label: t.multipleOption.replace('{n}', n),
+              }))}
+              onChange={(v) => patch({ multiple: v })}
+              helper={t.multipleHelper}
+            />
+            <SelectField
               label={t.paper}
               value={paper}
               options={[
-                ...PAPER_STOCKS.map(({ id, kind, gsm }) => ({
-                  value: id,
-                  label: `${t.papers[kind]} ${gsm}g`,
+                ...PAPER_STOCKS.map((stock) => ({
+                  value: stock.id,
+                  label: stockName(stock, t.papers),
                 })),
                 { value: 'custom', label: t.custom },
               ]}
-              onChange={(v) => patch({ paper: v, ...paperFields(v) })}
+              onChange={choosePaper}
             />
             <NumberField
               label={t.sheetMm}
@@ -127,65 +143,62 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
         )}
       </FieldGroup>
 
-      {hasCover ? (
-        <FieldGroup title={t.coverGroup}>
-          <SelectField
-            label={t.size}
-            value={size}
-            options={[
-              ...Object.entries(BOOK_SIZES).map(([id, [w, h]]) => ({
-                value: id,
-                label: `${id} (${w} × ${h} mm)`,
-              })),
-              { value: 'custom', label: t.custom },
-            ]}
-            onChange={(v) => patch({ size: v, ...sizeFields(v) })}
-          />
-          <NumberField
-            label={t.bleed}
-            value={bleed}
-            onChange={(v) => patch({ bleed: v })}
-            suffix="mm"
-            helper={t.bleedHelper}
-          />
-          {size === 'custom' && (
-            <>
-              <NumberField
-                label={t.width}
-                value={width}
-                onChange={(v) => patch({ width: v })}
-                suffix="mm"
-              />
-              <NumberField
-                label={t.height}
-                value={height}
-                onChange={(v) => patch({ height: v })}
-                suffix="mm"
-              />
-            </>
-          )}
-          {hasFlap && (
-            <>
-              <NumberField
-                label={t.flap}
-                value={flap}
-                onChange={(v) => patch({ flap: v })}
-                suffix="mm"
-                helper={t.flapHelper}
-              />
-              <NumberField
-                label={t.printerSpine}
-                value={printerSpine}
-                onChange={(v) => patch({ printerSpine: v })}
-                suffix="mm"
-                helper={t.printerSpineHelper}
-              />
-            </>
-          )}
-        </FieldGroup>
-      ) : (
-        <p className="m-0 text-[13px] leading-relaxed text-body">{t.caseNote}</p>
-      )}
+      <FieldGroup title={hasCover ? t.coverGroup : t.interiorGroup}>
+        <SelectField
+          label={t.size}
+          value={size}
+          options={[
+            ...Object.entries(BOOK_SIZES).map(([id, [w, h]]) => ({
+              value: id,
+              label: `${id} (${w} × ${h} mm)`,
+            })),
+            { value: 'custom', label: t.custom },
+          ]}
+          onChange={(v) => patch({ size: v, ...sizeFields(v) })}
+        />
+        <NumberField
+          label={t.bleed}
+          value={bleed}
+          onChange={(v) => patch({ bleed: v })}
+          suffix="mm"
+          helper={t.bleedHelper}
+        />
+        {size === 'custom' && (
+          <>
+            <NumberField
+              label={t.width}
+              value={width}
+              onChange={(v) => patch({ width: v })}
+              suffix="mm"
+            />
+            <NumberField
+              label={t.height}
+              value={height}
+              onChange={(v) => patch({ height: v })}
+              suffix="mm"
+            />
+          </>
+        )}
+        {hasFlap && (
+          <>
+            <NumberField
+              label={t.flap}
+              value={flap}
+              onChange={(v) => patch({ flap: v })}
+              suffix="mm"
+              helper={t.flapHelper}
+            />
+            <NumberField
+              label={t.printerSpine}
+              value={printerSpine}
+              onChange={(v) => patch({ printerSpine: v })}
+              suffix="mm"
+              helper={t.printerSpineHelper}
+            />
+          </>
+        )}
+      </FieldGroup>
+      {!hasCover && <p className="m-0 text-[13px] leading-relaxed text-body">{t.caseNote}</p>}
     </div>
   );
 
@@ -207,7 +220,7 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
   const results = (
     <ResultPanel
       resultLabel={dict.calc.result}
-      alert={errorMsg ?? (estimate?.warnPageMultiple ? t.warn : undefined)}
+      alert={errorMsg}
       primaryLabel={spineLabel}
       primaryValue={spineValue}
       primaryAction={
@@ -234,13 +247,17 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
       }
       rows={rows}
       actions={
-        <CoverActions
-          t={t}
-          inputs={inputs}
-          ready={result !== null}
-          spineMm={result?.spineMm ?? null}
-          cover={cover?.input ?? null}
-        />
+        <>
+          <PageFitNote t={t} inputs={inputs} onApply={(total) => patch({ pages: String(total) })} />
+          <PaperCompare t={t} inputs={inputs} onChoose={choosePaper} />
+          <CoverActions
+            t={t}
+            inputs={inputs}
+            ready={result !== null}
+            spineMm={result?.spineMm ?? null}
+            cover={cover?.input ?? null}
+          />
+        </>
       }
       note={
         hasSpine ? (
@@ -275,6 +292,13 @@ export function SpineCalculator({ dict, locale, eyebrow, title, desc }: Calculat
       results={
         <div className="flex flex-col gap-4">
           {results}
+          <InteriorCheck
+            t={t}
+            target={interiorTarget(inputs)}
+            pages={pages}
+            asksPrinterAgain={usesPrinterSpine}
+            onApplyPages={(count) => patch({ pages: String(count) })}
+          />
           {hasCover && <CoverCheck t={t.check} input={cover?.input ?? null} />}
         </div>
       }

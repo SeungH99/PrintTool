@@ -16,6 +16,7 @@ describe('cover link', () => {
       printerSpine: '21.3',
       flap: '95',
       bleed: '5',
+      multiple: '16',
     } as const;
     expect(decodeInputs(`#${encodeInputs(inputs)}`)).toEqual(inputs);
   });
@@ -31,7 +32,7 @@ describe('cover link', () => {
 
   it('falls back to the default for each value it cannot use', () => {
     const hash =
-      '#book=1&binding=spiral&paper=gold-999&size=B99&pages=-5&bleed=abc&flap=1e9&width=<script>';
+      '#book=1&binding=spiral&paper=gold-999&size=B99&pages=-5&bleed=abc&flap=1e9&width=<script>&multiple=3';
     expect(decodeInputs(hash)).toEqual(DEFAULT_INPUTS);
   });
 

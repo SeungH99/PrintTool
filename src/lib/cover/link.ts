@@ -1,4 +1,11 @@
-import { asBinding, DEFAULT_INPUTS, paperFields, sizeFields, type BookInputs } from './inputs';
+import {
+  asBinding,
+  DEFAULT_INPUTS,
+  PAGE_MULTIPLES,
+  paperFields,
+  sizeFields,
+  type BookInputs,
+} from './inputs';
 
 // Marks a hash as ours, so in-page anchors are left alone. Raise it if a field changes meaning.
 const VERSION_KEY = 'book';
@@ -33,6 +40,9 @@ export function decodeInputs(hash: string): BookInputs | null {
 
   const inputs = { ...DEFAULT_INPUTS };
   inputs.binding = asBinding(params.get('binding') ?? '');
+
+  const multiple = params.get('multiple') ?? '';
+  if (PAGE_MULTIPLES.includes(multiple)) inputs.multiple = multiple;
 
   const paper = params.get('paper') ?? '';
   const paperPreset = paperFields(paper);

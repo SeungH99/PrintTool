@@ -1,9 +1,7 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties } from 'react';
-import { PDFDocument } from 'pdf-lib';
-import { imageToPdf, type Orientation, type PageSizeId } from '@/lib/convert/imageToPdf';
-import { resizePdf } from '@/lib/convert/resizePdf';
+import type { Orientation, PageSizeId } from '@/lib/convert/imageToPdf';
 import { PAGE_PT } from '@/lib/convert/page-geometry';
 import type { CalculatorProps } from './types';
 import { CalculatorHeader } from './CalculatorHeader';
@@ -181,13 +179,19 @@ export function ConvertTool({ dict, locale, eyebrow, title, desc }: CalculatorPr
       if (isPdf(file)) {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const target = pageSize === 'fit' ? 'a4' : pageSize;
+        const [{ PDFDocument }, { resizePdf }] = await Promise.all([
+          import('pdf-lib'),
+          import('@/lib/convert/resizePdf'),
+        ]);
         out = await resizePdf(bytes, { pageSize: target, orientation });
         pages = (await PDFDocument.load(bytes)).getPageCount();
       } else if (isWebp(file)) {
+        const { imageToPdf } = await import('@/lib/convert/imageToPdf');
         out = await imageToPdf(await webpToPng(file), 'image/png', { pageSize, orientation });
         pages = 1;
       } else {
         const bytes = new Uint8Array(await file.arrayBuffer());
+        const { imageToPdf } = await import('@/lib/convert/imageToPdf');
         out = await imageToPdf(bytes, file.type, { pageSize, orientation });
         pages = 1;
       }

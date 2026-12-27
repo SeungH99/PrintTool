@@ -9,14 +9,16 @@ const write = (over = {}, spineMm: number | null = 11.9, dict = t) =>
   buildInquiry({ ...DEFAULT_INPUTS, ...over }, spineMm, dict);
 
 describe('buildInquiry', () => {
-  it('describes a perfect-bound book and asks the four questions', () => {
+  it('describes a perfect-bound book and asks the five questions', () => {
     const text = write();
     expect(text).toContain('148 × 210 mm');
     expect(text).toContain('200쪽');
     expect(text).toContain('무선제본');
     expect(text).toContain('미색모조지 100g');
     expect(text).toContain('제가 계산한 예상값은 11.9 mm');
-    expect(text).toMatch(/1\. .*책등[\s\S]*2\. .*도련[\s\S]*3\. .*날개[\s\S]*4\. .*형식/);
+    expect(text).toMatch(
+      /1\. .*책등[\s\S]*2\. .*도련[\s\S]*3\. .*날개[\s\S]*4\. .*배수.*200쪽[\s\S]*5\. .*형식/,
+    );
   });
 
   it('asks the printer to confirm a spine they gave', () => {
@@ -30,14 +32,26 @@ describe('buildInquiry', () => {
     const text = write({ binding: 'saddle', printerSpine: '13', flap: '90' }, null);
     expect(text).not.toMatch(/책등|날개|미색모조지/);
     expect(text).toMatch(/1\. .*도련[\s\S]*2\. .*형식/);
+    expect(text).not.toContain('배수');
   });
 
-  it('leaves the size blank for case binding, which does not ask for it', () => {
+  it('asks for the full cover size of a case-bound book', () => {
     const text = write({ binding: 'case', printerSpine: '13' }, 16.9);
-    expect(text).toContain('____ × ____ mm');
-    expect(text).not.toContain('148');
+    expect(text).toContain('148 × 210 mm');
     expect(text).toContain('16.9 mm');
     expect(text).toContain('홈');
+  });
+
+  it('leaves out what case binding does not need and nobody entered', () => {
+    const text = write({ binding: 'case', height: '' }, 16.9);
+    expect(text).toContain('____ × ____ mm');
+    expect(text).not.toContain('148');
+  });
+
+  it('asks about the page multiple without a page count when none is known', () => {
+    const text = write({ printerSpine: '13', pages: '' });
+    expect(text).toContain(t.inquiry.askMultiple);
+    expect(text).not.toMatch(/지금은 [^\n]*쪽/);
   });
 
   it('gives the thickness of a custom paper and the flap width', () => {

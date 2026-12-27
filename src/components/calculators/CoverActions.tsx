@@ -6,7 +6,7 @@ import type { Dictionary } from '@/i18n/dictionaries/ko';
 import { Button } from '@/components/ui/Button';
 import { trackEvent } from '@/lib/analytics';
 import type { BookInputs } from '@/lib/cover/inputs';
-import { buildInquiry } from '@/lib/cover/inquiry';
+import { buildInquiry, hasBookSize } from '@/lib/cover/inquiry';
 import { encodeInputs } from '@/lib/cover/link';
 
 interface Message {
@@ -115,7 +115,8 @@ export function CoverActions({
         />
       )}
 
-      <p className="m-0">{isCase ? a.inquiryCaseNote : a.templateNote}</p>
+      {!isCase && <p className="m-0">{a.templateNote}</p>}
+      {inquiry && !hasBookSize(inputs) && <p className="m-0">{a.inquiryBlankSize}</p>}
       {inquiry && (
         <details>
           <summary className="cursor-pointer text-[13px] text-body">{a.inquiryPreview}</summary>

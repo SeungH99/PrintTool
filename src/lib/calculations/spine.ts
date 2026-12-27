@@ -30,5 +30,5 @@ export function calculateSpine(input: SpineInput): SpineResult {
     }
   }
 
-  return { spineMm, leaves, warnPageMultiple: pages % 4 !== 0 };
+  return { spineMm, leaves };
 }

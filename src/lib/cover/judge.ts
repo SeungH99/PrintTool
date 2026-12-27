@@ -25,9 +25,9 @@ export interface CoverJudgement {
 }
 
 /** Allowed difference of a full width or height, so half of it per side for the bleed. */
-const TOLERANCE_MM = 0.5;
-const near = (a: number, b: number) => Math.abs(a - b) <= TOLERANCE_MM + 1e-6;
-const nearSize = (a: CoverResult, b: CoverResult) =>
+export const TOLERANCE_MM = 0.5;
+export const near = (a: number, b: number) => Math.abs(a - b) <= TOLERANCE_MM + 1e-6;
+export const nearSize = (a: CoverResult, b: CoverResult) =>
   near(a.widthMm, b.widthMm) && near(a.heightMm, b.heightMm);
 
 function judgeAs(

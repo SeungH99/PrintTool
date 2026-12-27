@@ -1,8 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { PDFDocument } from 'pdf-lib';
-import { imposePdf } from '@/lib/impose/impose';
 import { imposeLayout } from '@/lib/impose/layout';
 import { MM_TO_PT } from '@/lib/convert/page-geometry';
 import type { CalculatorProps } from './types';
@@ -77,6 +75,7 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
     setPieceMm(null);
     try {
       if (f.size > MAX_PDF_BYTES) throw new Error('File too large');
+      const { PDFDocument } = await import('pdf-lib');
       const doc = await PDFDocument.load(await f.arrayBuffer());
       if (doc.getPageCount() === 0) throw new Error('PDF has no pages');
       const { width, height } = doc.getPage(0).getSize();
@@ -98,6 +97,7 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
     if (!file) return;
     setPhase('imposing');
     try {
+      const { imposePdf } = await import('@/lib/impose/impose');
       const out = await imposePdf(new Uint8Array(await file.arrayBuffer()), {
         sheetWmm: toNum(sheetW),
         sheetHmm: toNum(sheetH),
@@ -105,7 +105,9 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
         marginMm: toNum(margin),
       });
       const base = file.name.replace(/\.[^.]+$/, '') || 'imposed';
-      const url = URL.createObjectURL(new Blob([out.bytes as BlobPart], { type: 'application/pdf' }));
+      const url = URL.createObjectURL(
+        new Blob([out.bytes as BlobPart], { type: 'application/pdf' }),
+      );
       setResult({
         url,
         name: `${base}-imposed.pdf`,
@@ -127,13 +129,17 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
     { value: 'custom', label: t.custom },
   ];
 
-  const numbersOk =
-    toNum(sheetW) > 0 && toNum(sheetH) > 0 && toNum(gap) >= 0 && toNum(margin) >= 0;
+  const numbersOk = toNum(sheetW) > 0 && toNum(sheetH) > 0 && toNum(gap) >= 0 && toNum(margin) >= 0;
   let layout = null;
   if (pieceMm && numbersOk) {
     try {
       layout = imposeLayout(
-        { sheetWmm: toNum(sheetW), sheetHmm: toNum(sheetH), gapMm: toNum(gap), marginMm: toNum(margin) },
+        {
+          sheetWmm: toNum(sheetW),
+          sheetHmm: toNum(sheetH),
+          gapMm: toNum(gap),
+          marginMm: toNum(margin),
+        },
         pieceMm.w,
         pieceMm.h,
       );

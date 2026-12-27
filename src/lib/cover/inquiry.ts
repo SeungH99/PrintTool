@@ -2,7 +2,10 @@ import { PAPER_STOCKS } from '@/lib/calculations';
 import type { Dictionary } from '@/i18n/dictionaries/ko';
 import { round } from '@/lib/utils/number';
 import { bookRules } from './calculate';
-import type { BookInputs } from './inputs';
+import { stockName, type BookInputs } from './inputs';
+
+export const hasBookSize = ({ width, height }: BookInputs) =>
+  parseFloat(width) > 0 && parseFloat(height) > 0;
 
 /** A message asking the printer for what the calculator can only estimate. */
 export function buildInquiry(
@@ -19,14 +22,15 @@ export function buildInquiry(
     case: t.bindingCase,
   }[binding];
 
-  // Case binding has no book size field, so the stored value is not something the user entered.
-  const size = hasCover ? `${inputs.width} × ${inputs.height}` : '____ × ____';
+  // Case binding gives a result without a book size, so it may be missing.
+  const size = hasBookSize(inputs) ? `${inputs.width} × ${inputs.height}` : '____ × ____';
   const facts = [`${t.size}: ${size} mm`];
-  if (parseFloat(inputs.pages) > 0) facts.push(`${t.pages}: ${inputs.pages}${t.pagesUnit}`);
+  const hasPages = parseFloat(inputs.pages) > 0;
+  if (hasPages) facts.push(`${t.pages}: ${inputs.pages}${t.pagesUnit}`);
   facts.push(`${t.binding}: ${bindingName}`);
   if (hasSpine) {
     const stock = PAPER_STOCKS.find(({ id }) => id === inputs.paper);
-    if (stock) facts.push(`${t.paper}: ${t.papers[stock.kind]} ${stock.gsm}g`);
+    if (stock) facts.push(`${t.paper}: ${stockName(stock, t.papers)}`);
     else if (parseFloat(inputs.sheetMm) > 0) facts.push(`${t.sheetMm}: ${inputs.sheetMm} mm`);
   }
   if (hasFlap && parseFloat(inputs.flap) > 0) {
@@ -43,6 +47,10 @@ export function buildInquiry(
   }
   questions.push(hasCover ? q.askBleed.replace('{mm}', inputs.bleed) : q.askCaseSize);
   if (hasFlap) questions.push(q.askFlap);
+  if (hasSpine) {
+    const pagesNow = hasPages ? ` ${q.pagesNow.replace('{pages}', inputs.pages)}` : '';
+    questions.push(q.askMultiple + pagesNow);
+  }
   questions.push(q.askFormat);
 
   return [

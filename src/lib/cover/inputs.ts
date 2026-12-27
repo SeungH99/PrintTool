@@ -1,4 +1,4 @@
-import { PAPER_STOCKS, type SpineInput } from '@/lib/calculations';
+import { PAPER_STOCKS, type PaperStock, type SpineInput } from '@/lib/calculations';
 
 /** The spine calculator's fields as typed, so a half-written number survives a render. */
 export interface BookInputs {
@@ -15,7 +15,12 @@ export interface BookInputs {
   printerSpine: string;
   flap: string;
   bleed: string;
+  /** The page count must be a multiple of this: one of PAGE_MULTIPLES. */
+  multiple: string;
 }
+
+/** Pages per folded or cut sheet that printers ask for. */
+export const PAGE_MULTIPLES: readonly string[] = ['2', '4', '8', '16'];
 
 /** Any string to a binding; an unknown one becomes the default. */
 export function asBinding(value: string): BookInputs['binding'] {
@@ -27,6 +32,10 @@ export const BOOK_SIZES: Record<string, readonly [number, number]> = {
   B5: [182, 257],
   A4: [210, 297],
 };
+
+/** How a paper is named on the page and to the printer, e.g. "Matte coated 150g". */
+export const stockName = ({ kind, gsm }: PaperStock, names: Record<PaperStock['kind'], string>) =>
+  `${names[kind]} ${gsm}g`;
 
 /** The fields that choosing a paper fills in; none for a custom paper. */
 export function paperFields(id: string): Partial<BookInputs> {
@@ -53,4 +62,5 @@ export const DEFAULT_INPUTS: BookInputs = {
   printerSpine: '',
   flap: '0',
   bleed: '3',
+  multiple: '4',
 };

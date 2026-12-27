@@ -1,8 +1,11 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { en } from '../src/i18n/dictionaries/en';
 import { ko } from '../src/i18n/dictionaries/ko';
 import { installGoogleConsentFixture } from './helpers/consent';
+
+const fileInput = (page: Page, card: string) =>
+  page.getByRole('region', { name: card }).locator('input[type="file"]');
 
 for (const [locale, dict] of [
   ['ko', ko],
@@ -21,7 +24,7 @@ for (const [locale, dict] of [
     expect(download.suggestedFilename()).toBe('cover-template-313.9x216.0mm.pdf');
     await expect(page.getByText(t.actions.templateReady)).toBeVisible();
 
-    await page.locator('input[type="file"]').setInputFiles(await download.path());
+    await fileInput(page, t.check.title).setInputFiles(await download.path());
     await expect(page.getByText(t.check.match, { exact: true })).toBeVisible();
 
     await page.getByLabel(t.printerSpine).fill('13.4');
@@ -86,9 +89,12 @@ test('a link opened in the same tab is cleared before other address listeners ru
 
 test('the cover file can be chosen with the keyboard alone', async ({ page }) => {
   await page.goto('/ko/spine');
-  await page.getByRole('link', { name: ko.calc.spine.sourceName }).focus();
+  const t = ko.calc.spine;
+  await page.getByRole('link', { name: t.sourceName }).focus();
   await page.keyboard.press('Tab');
-  await expect(page.locator('input[type="file"]')).toBeFocused();
+  await expect(fileInput(page, t.interior.title)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(fileInput(page, t.check.title)).toBeFocused();
   const choosing = page.waitForEvent('filechooser');
   await page.keyboard.press('Space');
   await choosing;
