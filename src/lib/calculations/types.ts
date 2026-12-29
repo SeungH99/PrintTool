@@ -65,8 +65,6 @@ export interface SpineResult {
   /** null when the binding has no spine panel (saddle stitch). */
   spineMm: number | null;
   leaves: number;
-  /** True when the page count is not a multiple of 4 (may leave blank pages). */
-  warnPageMultiple: boolean;
 }
 
 export interface CoverResult {

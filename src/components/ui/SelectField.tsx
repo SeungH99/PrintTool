@@ -8,17 +8,20 @@ export function SelectField({
   value,
   options,
   onChange,
+  helper,
 }: {
   label: string;
   value: string;
   options: SelectOption[];
   onChange: (value: string) => void;
+  helper?: string;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label className="text-[13px] font-medium text-ink">{label}</label>
       <div className="relative">
         <select
+          autoComplete="off" // see NumberField
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-label={label}
@@ -34,6 +37,7 @@ export function SelectField({
           ▾
         </span>
       </div>
+      {helper && <span className="text-xs leading-snug text-mute">{helper}</span>}
     </div>
   );
 }

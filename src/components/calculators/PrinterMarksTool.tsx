@@ -1,8 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { PDFDocument } from 'pdf-lib';
-import { applyMarks } from '@/lib/marks/apply';
+import { useEffect, useRef, useState } from 'react';
 import { computeMarks, type MarksGeometry } from '@/lib/marks/geometry';
 import { renderFirstPage } from '@/lib/preflight/thumbnail';
 import { MM_TO_PT } from '@/lib/convert/page-geometry';
@@ -14,8 +12,9 @@ import { Dropzone } from './Dropzone';
 import { buttonClass } from '@/components/ui/buttonClass';
 import { round, toNum } from './number';
 import { trackEvent } from '@/lib/analytics';
+import { MAX_PDF_BYTES } from '@/lib/utils/limits';
 
-type Phase = 'empty' | 'selected' | 'applying' | 'done' | 'error';
+type Phase = 'empty' | 'reading' | 'selected' | 'applying' | 'done' | 'error';
 
 interface ResultView {
   url: string;
@@ -57,7 +56,14 @@ function MarksPreview({
         aria-label="preview"
       >
         {thumb && (
-          <image href={thumb} x={0} y={0} width={trimWpt} height={trimHpt} preserveAspectRatio="none" />
+          <image
+            href={thumb}
+            x={0}
+            y={0}
+            width={trimWpt}
+            height={trimHpt}
+            preserveAspectRatio="none"
+          />
         )}
         <rect
           x={0}
@@ -110,19 +116,24 @@ export function PrinterMarksTool({ dict, locale, eyebrow, title, desc }: Calcula
   const [weight, setWeight] = useState('0.25');
   const [result, setResult] = useState<ResultView | null>(null);
 
+  const latest = useRef(0);
+
   useEffect(() => {
     if (!result) return;
     return () => URL.revokeObjectURL(result.url);
   }, [result]);
 
   async function selectFile(f: File) {
+    const id = ++latest.current;
+    setPhase('reading');
     setFile(f);
     setResult(null);
     setTrimMm(null);
     setThumb(null);
     try {
-      if (f.size > 100 * 1024 * 1024) throw new Error('File too large');
+      if (f.size > MAX_PDF_BYTES) throw new Error('File too large');
       const buffer = await f.arrayBuffer();
+      const { PDFDocument } = await import('pdf-lib');
       const doc = await PDFDocument.load(buffer);
       if (doc.getPageCount() === 0) throw new Error('PDF has no pages');
       const trim = doc.getPage(0).getTrimBox();
@@ -132,9 +143,9 @@ export function PrinterMarksTool({ dict, locale, eyebrow, title, desc }: Calcula
       } catch {
         setThumb(null);
       }
-      setPhase('selected');
+      if (id === latest.current) setPhase('selected');
     } catch {
-      setPhase('error');
+      if (id === latest.current) setPhase('error');
     }
   }
 
@@ -150,6 +161,7 @@ export function PrinterMarksTool({ dict, locale, eyebrow, title, desc }: Calcula
     if (!file) return;
     setPhase('applying');
     try {
+      const { applyMarks } = await import('@/lib/marks/apply');
       const out = await applyMarks(new Uint8Array(await file.arrayBuffer()), {
         bleedMm: toNum(bleed),
         offsetMm: toNum(offset),
@@ -191,6 +203,11 @@ export function PrinterMarksTool({ dict, locale, eyebrow, title, desc }: Calcula
 
       <section className="mx-auto grid max-w-page gap-8 px-6 pb-16 pt-8 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-5">
+          {phase === 'reading' && (
+            <p role="status" className="m-0 text-sm text-body">
+              {dict.calc.spine.check.reading}
+            </p>
+          )}
           {(phase === 'empty' || phase === 'error') && (
             <Dropzone
               accept="application/pdf,.pdf"
@@ -245,7 +262,11 @@ export function PrinterMarksTool({ dict, locale, eyebrow, title, desc }: Calcula
                 </div>
                 <div className="mb-4 grid gap-3 sm:grid-cols-2">
                   <ToggleField label={t.crop} checked={crop} onChange={setCrop} />
-                  <ToggleField label={t.registration} checked={registration} onChange={setRegistration} />
+                  <ToggleField
+                    label={t.registration}
+                    checked={registration}
+                    onChange={setRegistration}
+                  />
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <NumberField label={t.bleed} value={bleed} onChange={setBleed} suffix="mm" />
@@ -293,7 +314,9 @@ export function PrinterMarksTool({ dict, locale, eyebrow, title, desc }: Calcula
                 <div className="mb-4 truncate text-sm text-ink">{result.name}</div>
                 <div className="mb-4 flex items-center justify-between gap-4 border-y border-hairline py-2.5 text-sm">
                   <span className="text-body">{t.specOutSize}</span>
-                  <span className="font-medium tabular-nums text-ink">{formatBytes(result.size)}</span>
+                  <span className="font-medium tabular-nums text-ink">
+                    {formatBytes(result.size)}
+                  </span>
                 </div>
                 <a
                   href={result.url}

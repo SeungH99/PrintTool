@@ -1,0 +1,107 @@
+'use client';
+
+import { useState } from 'react';
+import type { CoverInput } from '@/lib/calculations';
+import type { Dictionary } from '@/i18n/dictionaries/ko';
+import { Button } from '@/components/ui/Button';
+import { trackEvent } from '@/lib/analytics';
+import type { BookInputs } from '@/lib/cover/inputs';
+import { buildInquiry, hasBookSize } from '@/lib/cover/inquiry';
+import { encodeInputs } from '@/lib/cover/link';
+import { ActionMessage, copyWithMessage, type Message } from './ActionMessage';
+
+function download(bytes: Uint8Array, name: string) {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  // Some browsers start the download after this call returns.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** What to do with the calculated cover: template, questions for the printer, shareable link. */
+export function CoverActions({
+  t,
+  inputs,
+  ready,
+  spineMm,
+  cover,
+}: {
+  t: Dictionary['calc']['spine'];
+  inputs: BookInputs;
+  /** False while an input error leaves no result to act on. */
+  ready: boolean;
+  spineMm: number | null;
+  cover: CoverInput | null;
+}) {
+  const a = t.actions;
+  /** Dropped once the inputs it was about change. */
+  const [message, setMessage] = useState<(Message & { inputs: BookInputs }) | null>(null);
+  const [making, setMaking] = useState(false);
+  const isCase = inputs.binding === 'case';
+  const inquiry = ready ? buildInquiry(inputs, spineMm, t) : null;
+  const shown = message?.inputs === inputs ? message : null;
+
+  async function makeTemplate() {
+    if (!cover) return;
+    setMaking(true);
+    try {
+      const { buildCoverTemplate, templateFileName } = await import('@/lib/cover/template');
+      download(await buildCoverTemplate(cover), templateFileName(cover));
+      setMessage({ text: a.templateReady, inputs });
+      trackEvent('tool_complete', { tool: 'cover-template' });
+    } catch (error) {
+      const text = error instanceof RangeError ? a.templateTooLarge : a.templateFailed;
+      setMessage({ text, inputs });
+    } finally {
+      setMaking(false);
+    }
+  }
+
+  async function copy(value: string, done: string, tool: string) {
+    const result = await copyWithMessage(value, { done, failed: a.copyFailed, tool });
+    setMessage({ ...result, inputs });
+  }
+
+  function copyLink() {
+    const { origin, pathname } = window.location;
+    void copy(`${origin}${pathname}#${encodeInputs(inputs)}`, a.linkCopied, 'cover-link');
+  }
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-hairline pt-5 text-xs leading-relaxed text-mute">
+      <div className="flex flex-wrap gap-2">
+        {!isCase && (
+          <Button type="button" disabled={!cover || making} onClick={() => void makeTemplate()}>
+            {a.template}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!inquiry}
+          onClick={() => inquiry && void copy(inquiry, a.inquiryCopied, 'cover-inquiry')}
+        >
+          {a.inquiry}
+        </Button>
+        <Button type="button" variant="secondary" onClick={copyLink}>
+          {a.link}
+        </Button>
+      </div>
+
+      <ActionMessage message={shown} />
+
+      {!isCase && <p className="m-0">{a.templateNote}</p>}
+      {inquiry && !hasBookSize(inputs) && <p className="m-0">{a.inquiryBlankSize}</p>}
+      {inquiry && (
+        <details>
+          <summary className="cursor-pointer text-[13px] text-body">{a.inquiryPreview}</summary>
+          <p className="m-0 mt-2 whitespace-pre-wrap rounded-sm bg-hairline-soft p-3 text-[13px] text-body [overflow-wrap:anywhere]">
+            {inquiry}
+          </p>
+        </details>
+      )}
+    </div>
+  );
+}

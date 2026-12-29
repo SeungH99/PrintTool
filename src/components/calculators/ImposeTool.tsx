@@ -1,8 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { PDFDocument } from 'pdf-lib';
-import { imposePdf } from '@/lib/impose/impose';
+import { useEffect, useRef, useState } from 'react';
 import { imposeLayout } from '@/lib/impose/layout';
 import { MM_TO_PT } from '@/lib/convert/page-geometry';
 import type { CalculatorProps } from './types';
@@ -15,8 +13,9 @@ import { NupGrid } from './NupGrid';
 import { buttonClass } from '@/components/ui/buttonClass';
 import { round, toNum } from './number';
 import { trackEvent } from '@/lib/analytics';
+import { MAX_PDF_BYTES } from '@/lib/utils/limits';
 
-type Phase = 'empty' | 'selected' | 'imposing' | 'done' | 'error';
+type Phase = 'empty' | 'reading' | 'selected' | 'imposing' | 'done' | 'error';
 
 interface ImposeResultView {
   url: string;
@@ -56,6 +55,8 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
   const [result, setResult] = useState<ImposeResultView | null>(null);
   const isCustom = sheet === 'custom';
 
+  const latest = useRef(0);
+
   useEffect(() => {
     if (!result) return;
     return () => URL.revokeObjectURL(result.url);
@@ -71,18 +72,21 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
   }
 
   async function selectFile(f: File) {
+    const id = ++latest.current;
+    setPhase('reading');
     setFile(f);
     setResult(null);
     setPieceMm(null);
     try {
-      if (f.size > 100 * 1024 * 1024) throw new Error('File too large');
+      if (f.size > MAX_PDF_BYTES) throw new Error('File too large');
+      const { PDFDocument } = await import('pdf-lib');
       const doc = await PDFDocument.load(await f.arrayBuffer());
       if (doc.getPageCount() === 0) throw new Error('PDF has no pages');
       const { width, height } = doc.getPage(0).getSize();
       setPieceMm({ w: width / MM_TO_PT, h: height / MM_TO_PT });
-      setPhase('selected');
+      if (id === latest.current) setPhase('selected');
     } catch {
-      setPhase('error');
+      if (id === latest.current) setPhase('error');
     }
   }
 
@@ -97,6 +101,7 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
     if (!file) return;
     setPhase('imposing');
     try {
+      const { imposePdf } = await import('@/lib/impose/impose');
       const out = await imposePdf(new Uint8Array(await file.arrayBuffer()), {
         sheetWmm: toNum(sheetW),
         sheetHmm: toNum(sheetH),
@@ -104,7 +109,9 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
         marginMm: toNum(margin),
       });
       const base = file.name.replace(/\.[^.]+$/, '') || 'imposed';
-      const url = URL.createObjectURL(new Blob([out.bytes as BlobPart], { type: 'application/pdf' }));
+      const url = URL.createObjectURL(
+        new Blob([out.bytes as BlobPart], { type: 'application/pdf' }),
+      );
       setResult({
         url,
         name: `${base}-imposed.pdf`,
@@ -126,13 +133,17 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
     { value: 'custom', label: t.custom },
   ];
 
-  const numbersOk =
-    toNum(sheetW) > 0 && toNum(sheetH) > 0 && toNum(gap) >= 0 && toNum(margin) >= 0;
+  const numbersOk = toNum(sheetW) > 0 && toNum(sheetH) > 0 && toNum(gap) >= 0 && toNum(margin) >= 0;
   let layout = null;
   if (pieceMm && numbersOk) {
     try {
       layout = imposeLayout(
-        { sheetWmm: toNum(sheetW), sheetHmm: toNum(sheetH), gapMm: toNum(gap), marginMm: toNum(margin) },
+        {
+          sheetWmm: toNum(sheetW),
+          sheetHmm: toNum(sheetH),
+          gapMm: toNum(gap),
+          marginMm: toNum(margin),
+        },
         pieceMm.w,
         pieceMm.h,
       );
@@ -153,6 +164,11 @@ export function ImposeTool({ dict, locale, eyebrow, title, desc }: CalculatorPro
 
       <section className="mx-auto grid max-w-page gap-8 px-6 pb-16 pt-8 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-5">
+          {phase === 'reading' && (
+            <p role="status" className="m-0 text-sm text-body">
+              {dict.calc.spine.check.reading}
+            </p>
+          )}
           {(phase === 'empty' || phase === 'error') && (
             <Dropzone
               accept="application/pdf,.pdf"

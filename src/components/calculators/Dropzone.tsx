@@ -32,16 +32,17 @@ export function Dropzone({
         const f = e.dataTransfer.files?.[0];
         if (f) onFile(f);
       }}
-      className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-12 text-center transition-colors ${
+      className={`relative flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-12 text-center transition-colors focus-within:border-link focus-within:ring-2 focus-within:ring-link/20 ${
         isError ? 'border-error bg-[#fdeaea]' : 'border-hairline bg-elevated'
       }`}
     >
       <input
         type="file"
         accept={accept}
-        className="hidden"
+        className="sr-only"
         onChange={(e) => {
           const f = e.target.files?.[0];
+          e.target.value = ''; // so choosing the same file again still fires
           if (f) onFile(f);
         }}
       />
